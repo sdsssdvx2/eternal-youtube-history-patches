@@ -47,6 +47,10 @@ private val YOUTUBE = Compatibility(
     targets = listOf(
         // MORPHE_COMPAT_START
         AppTarget(
+            version = "21.35.448",
+            minSdk = 29
+        ),
+        AppTarget(
             version = "21.30.216",
             minSdk = 29
         ),
@@ -56,10 +60,6 @@ private val YOUTUBE = Compatibility(
         ),
         AppTarget(
             version = "21.23.492",
-            minSdk = 28
-        ),
-        AppTarget(
-            version = "20.51.39",
             minSdk = 28
         ),
         AppTarget(
