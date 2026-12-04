@@ -113,12 +113,22 @@ private fun installWatchedCardHook() {
         it.name == "isFiltered" && it.returnType == "Z" && it.parameters.size == 4
     } ?: return
 
+    // Morphe patches <= 2.3 pass the encoded element bytes (byte[]); 2.4+ pass the element itself
+    // (Object) and encode it lazily. Passing that Object to a byte[] parameter made the whole
+    // LithoFilterPatch class fail dex verification and YouTube died at launch (2026-12-04).
+    val elementType = method.parameterTypes[1].toString()
+    val watchedCall = if (elementType == "[B") {
+        "$WATCHED_FILTER->shouldHide($CONTEXT_INTERFACE[BLjava/lang/String;Ljava/lang/String;)Z"
+    } else {
+        "$WATCHED_FILTER->shouldHideElement(${CONTEXT_INTERFACE}Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Z"
+    }
+
     method.apply {
         val free = findFreeRegister(0)
         addInstructionsWithLabels(
             0,
             """
-                invoke-static { p0, p1, p2, p3 }, $WATCHED_FILTER->shouldHide($CONTEXT_INTERFACE[BLjava/lang/String;Ljava/lang/String;)Z
+                invoke-static { p0, p1, p2, p3 }, $watchedCall
                 move-result v$free
                 if-eqz v$free, :eternal_history_continue
                 const/4 v$free, 0x1
