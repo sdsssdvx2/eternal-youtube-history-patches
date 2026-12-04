@@ -73,25 +73,7 @@ public final class EternalWatchedFilter {
     public static boolean shouldHideElement(ContextInterface contextInterface, @Nullable Object element,
                                             @Nullable String accessibilityId,
                                             @Nullable String accessibilityText) {
-        byte[] buffer = null;
-        try {
-            if (EternalHistorySettings.ENABLED.get() && contextInterface != null && element != null) {
-                StringBuilder pathBuilder = contextInterface.patch_getPathBuilder();
-                if (pathBuilder != null) {
-                    String lowerPath = pathBuilder.toString().toLowerCase(Locale.ROOT);
-                    EternalSurfaceSettings.Surface surface = surfaceFromComponentPath(lowerPath);
-                    if (surface != EternalSurfaceSettings.Surface.SHORTS
-                            && (looksLikeWholeVideoCard(lowerPath, surface)
-                            || looksLikeThumbnailComponent(lowerPath, surface))) {
-                        buffer = elementBytes(element);
-                    }
-                }
-            }
-        } catch (Throwable t) {
-            Logger.printException(() -> "Eternal watched-card element bytes failure", t);
-            buffer = null;
-        }
-        return shouldHide(contextInterface, buffer, accessibilityId, accessibilityText);
+        return decide(contextInterface, null, element, accessibilityId, accessibilityText);
     }
 
     @Nullable
@@ -117,10 +99,23 @@ public final class EternalWatchedFilter {
     public static boolean shouldHide(ContextInterface contextInterface, @Nullable byte[] buffer,
                                      @Nullable String accessibilityId,
                                      @Nullable String accessibilityText) {
+        return decide(contextInterface, buffer, null, accessibilityId, accessibilityText);
+    }
+
+    /**
+     * One decision per Litho element. Exactly one of {@code buffer} (Morphe <= 2.3) or
+     * {@code element} (Morphe 2.4+) is given; the element is encoded only after the path shows a
+     * whole video card or a thumbnail, so other components never pay for encoding.
+     */
+    private static boolean decide(ContextInterface contextInterface, @Nullable byte[] buffer,
+                                  @Nullable Object element,
+                                  @Nullable String accessibilityId,
+                                  @Nullable String accessibilityText) {
         EternalWatchedDim.beginCardDecision();
         try {
             if (!EternalHistorySettings.ENABLED.get()) return false;
-            if (contextInterface == null || buffer == null || buffer.length == 0) return false;
+            if (contextInterface == null) return false;
+            if (element == null && (buffer == null || buffer.length == 0)) return false;
 
             StringBuilder pathBuilder = contextInterface.patch_getPathBuilder();
             if (pathBuilder == null) return false;
@@ -131,6 +126,15 @@ public final class EternalWatchedFilter {
             // a bottom-tab destination. Shorts presentation remains a strict no-op.
             EternalSurfaceSettings.Surface surface = surfaceFromComponentPath(lowerPath);
             if (surface == EternalSurfaceSettings.Surface.SHORTS) return false;
+
+            if (buffer == null) {
+                if (!looksLikeWholeVideoCard(lowerPath, surface)
+                        && !looksLikeThumbnailComponent(lowerPath, surface)) {
+                    return false;
+                }
+                buffer = elementBytes(element);
+                if (buffer == null || buffer.length == 0) return false;
+            }
 
             String videoId = BufferPhraseFilter.extractVideoIdFromBuffer(buffer);
             if (videoId == null) return false;
