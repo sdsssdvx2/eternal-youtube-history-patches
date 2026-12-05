@@ -1,3 +1,12 @@
+## [1.11.1](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.0...v1.11.1) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* **ci:** bump PC extension to 0.11.1 and stop external-block failures ([e4952b1](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/e4952b1103c7f6cecf7c56e2e80a0c13249f41fc)), closes [#60](https://github.com/sdsssdvx2/eternal-youtube-history-patches/issues/60)
+* **patches:** keep a local copy of addInstructionsAtControlFlowLabel ([4c95ee6](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/4c95ee6341f09f64aeeefe09effc477105efded6))
+* sync YouTube compatibility with stable Morphe release ([2ec98ee](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/2ec98eef36db5e102b2f21b19ca11848bf5dc1b6))
+* **youtube:** call the Litho filter with the parameter type Morphe really uses ([9a3494a](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/9a3494a3cd37cb2d6626718c0af50e1cc979b767))
+
 ## [1.11.0](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.10.9...v1.11.0) (2026-11-15)
 
 ### 🐛 Bug Fixes
