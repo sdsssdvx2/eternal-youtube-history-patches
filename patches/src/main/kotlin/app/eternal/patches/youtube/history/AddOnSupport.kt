@@ -4,6 +4,8 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
@@ -11,11 +13,11 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
-import app.morphe.util.addInstructionsAtControlFlowLabel
 import app.morphe.util.forEachChildElement
 import app.morphe.util.getNode
 import app.morphe.util.inputStreamFromBundledResource
@@ -111,7 +113,7 @@ private fun installEternalToolbarHook() {
         val imageViewIndex = instructionMatches[6].index
         val imageViewRegister = mutableMethod
             .getInstruction<OneRegisterInstruction>(imageViewIndex).registerA
-        mutableMethod.addInstructionsAtControlFlowLabel(
+        mutableMethod.eternalAddInstructionsAtControlFlowLabel(
             imageViewIndex + 1,
             "invoke-static { v$imageViewRegister }, $ETERNAL_TOOLBAR_CLASS->onToolbarImageView(Landroid/widget/ImageView;)V"
         )
@@ -315,4 +317,15 @@ internal fun addEternalResources() {
     declareUpdatePackageVisibility()
     declareUpdaterBridge()
     declareWatchLaterJobService()
+}
+
+/**
+ * Same as Morphe patches-library <= 2.3.0 `addInstructionsAtControlFlowLabel` (removed upstream in
+ * 2.3.x dev, 2026-12): inserts the code so it takes over the original instruction's control-flow
+ * label. Kept here so Eternal builds against both the old and the new patches-library.
+ */
+private fun MutableMethod.eternalAddInstructionsAtControlFlowLabel(insertIndex: Int, instructions: String) {
+    addInstruction(insertIndex + 1, getInstruction(insertIndex))
+    addInstructionsWithLabels(insertIndex + 1, instructions)
+    removeInstruction(insertIndex)
 }

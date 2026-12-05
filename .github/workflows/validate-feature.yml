@@ -131,12 +131,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: MorpheApp/morphe-patcher
+          ref: v2.8.2
           path: morphe-patcher
       - name: Checkout Morphe patch library
         uses: actions/checkout@v7
         with:
           repository: MorpheApp/morphe-patches-library
-          ref: dev
+          # 2026-12-05: pinned (Morphe dev moved to AGP 9.5.3 / Kotlin 2.4.21; Eternal is on AGP 9.1.0). Bump together, deliberately.
+          ref: v2.3.3
           path: morphe-patches-library
       - uses: actions/setup-java@v6
         with:
@@ -231,12 +233,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: MorpheApp/morphe-patcher
+          ref: v2.8.2
           path: morphe-patcher
       - name: Checkout Morphe patch library
         uses: actions/checkout@v7
         with:
           repository: MorpheApp/morphe-patches-library
-          ref: dev
+          # 2026-12-05: pinned (Morphe dev moved to AGP 9.5.3 / Kotlin 2.4.21; Eternal is on AGP 9.1.0). Bump together, deliberately.
+          ref: v2.3.3
           path: morphe-patches-library
       - name: Checkout production APK acquisition helper
         uses: actions/checkout@v7
