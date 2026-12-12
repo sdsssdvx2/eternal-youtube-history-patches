@@ -1,5 +1,14 @@
 name: Sync Morphe compatibility
 
+# Every 6 hours: write Morphe's stable YouTube targets into EternalHistoryPatch.kt (MORPHE_COMPAT block)
+# on main, then start release.yml so the change is tagged without a human.
+# Why the explicit start: a push made with the default GITHUB_TOKEN does not trigger other workflows,
+# so before 2026-12-12 the synced list sat untagged on main until some human push (12-04 sync 2ec98ee
+# was released only with the 12-05 PR #65 merge as v1.11.1). workflow_dispatch from GITHUB_TOKEN is allowed.
+# Safety downstream: eternal-android-builds builds the new release only after its own Morphe choice,
+# and an APK is published only after the emulator launch gate passes.
+# Off switch: repository variable MORPHE_COMPAT_SYNC = off.
+
 on:
   workflow_dispatch:
   schedule:
@@ -11,8 +20,10 @@ concurrency:
 
 jobs:
   sync:
+    if: vars.MORPHE_COMPAT_SYNC != 'off'
     permissions:
       contents: write
+      actions: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Eternal patches
@@ -58,3 +69,28 @@ jobs:
           git add patches/src/main/kotlin/app/eternal/patches/youtube/history/EternalHistoryPatch.kt
           git commit -m "fix: sync YouTube compatibility with stable Morphe release"
           git push
+
+      - name: Start a release when a synced list is not tagged yet
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch -q --tags origin
+          last="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD)"
+          pending="$(git log --format=%s "${last}..HEAD" -- patches/src/main/kotlin/app/eternal/patches/youtube/history/EternalHistoryPatch.kt \
+            | grep -c '^fix: sync YouTube compatibility' || true)"
+          if [ "$pending" = 0 ]; then
+            echo "Latest tag ${last} already includes every synced compatibility change."
+            exit 0
+          fi
+          head="$(git rev-parse HEAD)"
+          # Do not start the same failing release every 6 hours: one try per main commit.
+          tried="$(gh run list --workflow release.yml --event workflow_dispatch --limit 30 \
+            --json headSha,status,conclusion --jq "[.[] | select(.headSha == \"${head}\")] | length")"
+          if [ "$tried" != 0 ]; then
+            echo "::warning::release.yml was already started for ${head}; not starting it again (check that run)."
+            exit 0
+          fi
+          gh workflow run release.yml --ref main
+          echo "::notice::Started release.yml for ${pending} synced compatibility commit(s) after ${last}."
