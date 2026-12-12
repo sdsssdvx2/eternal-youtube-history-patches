@@ -1,0 +1,174 @@
+name: Propose YouTube compatibility PR
+
+# Once a day: if the YouTube version that Morphe's latest stable patches release targets first is
+# missing from Eternal's compatibility list (EternalHistoryPatch.kt, MORPHE_COMPAT block), open a
+# pull request that adds just that version. Nothing is merged, tagged or released here; merging the
+# PR is the human step, and that merge starts release.yml as any other merge to main does.
+#
+# Off switch: repository variable YOUTUBE_COMPAT_PR = off (unset or any other value = on).
+# Optional secret COMPAT_PR_TOKEN (fine-grained token for this repository, Contents and Pull requests
+# read/write): a PR opened with the default GITHUB_TOKEN does not start the pull_request checks
+# (validate-feature.yml, validate-maintenance.yml), so with that secret set those checks run on the
+# PR by themselves. Without it the PR is still opened and says that the checks did not start.
+#
+# Failure changes nothing: every check runs before anything is pushed, main is never written, and a
+# branch pushed for a PR that could not be opened is deleted again.
+
+on:
+  schedule:
+    # Daily 21:17 UTC (06:17 KST). GitHub may start scheduled runs late.
+    - cron: '17 21 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/scripts/youtube_compat_pr.py'
+      - '.github/scripts/youtube_compat_pr_test.py'
+      - '.github/workflows/youtube-compat-pr.yml'
+
+concurrency:
+  group: youtube-compat-pr
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compatibility helper self-test
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 .github/scripts/youtube_compat_pr_test.py
+
+  propose:
+    if: github.event_name != 'pull_request' && vars.YOUTUBE_COMPAT_PR != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      PATCH_FILE: patches/src/main/kotlin/app/eternal/patches/youtube/history/EternalHistoryPatch.kt
+      BRANCH_PREFIX: auto/youtube-compat-
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+          token: ${{ secrets.COMPAT_PR_TOKEN || github.token }}
+
+      - name: Self-test the helper
+        run: python3 .github/scripts/youtube_compat_pr_test.py
+
+      - name: Resolve the target YouTube version
+        id: target
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/compat"
+          # /releases/latest never returns a draft or a prerelease.
+          tag="$(gh api repos/MorpheApp/morphe-patches/releases/latest --jq '.tag_name')"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected Morphe release tag '${tag}'"; exit 1; }
+          curl -fsSL --retry 3 --retry-all-errors \
+            "https://raw.githubusercontent.com/MorpheApp/morphe-patches/${tag}/patches/src/main/kotlin/app/morphe/patches/youtube/shared/Constants.kt" \
+            > "$RUNNER_TEMP/compat/youtube.kt"
+          read -r version sdk < <(python3 .github/scripts/youtube_compat_pr.py target "$RUNNER_TEMP/compat/youtube.kt")
+          state="$(python3 .github/scripts/youtube_compat_pr.py has "$PATCH_FILE" "$version")"
+          echo "Morphe ${tag}: first stable YouTube target ${version} (minSdk ${sdk}); Eternal main: ${state}"
+          {
+            echo "morphe_tag=${tag}"
+            echo "version=${version}"
+            echo "sdk=${sdk}"
+            echo "state=${state}"
+            echo "branch=${BRANCH_PREFIX}${version}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Look for an existing compatibility PR
+        id: existing
+        if: steps.target.outputs.state == 'missing'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.COMPAT_PR_TOKEN || github.token }}
+          BRANCH: ${{ steps.target.outputs.branch }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY%%/*}"
+          same="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=all&head=${owner}:${BRANCH}&per_page=100" \
+            --jq '[.[] | {number, state, merged: (.merged_at != null)}]')"
+          open_same="$(jq -r '[.[] | select(.state == "open") | .number] | first // empty' <<<"$same")"
+          closed_same="$(jq -r '[.[] | select(.state == "closed") | .number] | first // empty' <<<"$same")"
+          open_other="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
+            --jq "[.[] | select(.head.ref | startswith(\"${BRANCH_PREFIX}\")) | .number] | first // empty")"
+          skip=
+          if [ -n "$open_same" ]; then
+            echo "::notice::PR #${open_same} for this version is already open; not opening another."
+            skip=open
+          elif [ -n "$closed_same" ]; then
+            echo "::notice::PR #${closed_same} for this version was closed; not reopening it automatically."
+            skip=closed
+          elif [ -n "$open_other" ]; then
+            echo "::warning::Compatibility PR #${open_other} for another version is still open; merge or close it first."
+            skip=other
+          fi
+          echo "skip=${skip}" >> "$GITHUB_OUTPUT"
+
+      - name: Add the version and open the PR
+        if: steps.target.outputs.state == 'missing' && steps.existing.outputs.skip == ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.COMPAT_PR_TOKEN || github.token }}
+          HAS_PAT: ${{ secrets.COMPAT_PR_TOKEN != '' }}
+          MORPHE_TAG: ${{ steps.target.outputs.morphe_tag }}
+          VERSION: ${{ steps.target.outputs.version }}
+          SDK: ${{ steps.target.outputs.sdk }}
+          BRANCH: ${{ steps.target.outputs.branch }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/youtube_compat_pr.py add "$PATCH_FILE" "$VERSION" "$SDK"
+          test "$(python3 .github/scripts/youtube_compat_pr.py has "$PATCH_FILE" "$VERSION")" = present
+          changed="$(git status --porcelain)"
+          if [ "$changed" != " M ${PATCH_FILE}" ]; then
+            echo "::error::Unexpected working tree change:"; echo "$changed"; exit 1
+          fi
+          git diff
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add -- "$PATCH_FILE"
+          git commit -q -m "bump: support YouTube ${VERSION}" \
+            -m "Morphe patches ${MORPHE_TAG} lists YouTube ${VERSION} (minSdk ${SDK}) as its first stable target."
+          # The branch name is this workflow's own; a leftover from an earlier failed run is replaced.
+          git push --force origin "HEAD:refs/heads/${BRANCH}"
+
+          if [ "$HAS_PAT" = true ]; then
+            checks="The pull_request checks start on their own (opened with COMPAT_PR_TOKEN)."
+          else
+            checks="This PR was opened with the default GITHUB_TOKEN, so GitHub did not start the pull_request checks (validate-feature.yml, validate-maintenance.yml). Run validate-feature.yml on this branch by hand (workflow_dispatch), or add the COMPAT_PR_TOKEN secret so later PRs start them."
+          fi
+          body="$(cat <<EOF
+          Automatic PR from youtube-compat-pr.yml (run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
+
+          Morphe patches ${MORPHE_TAG} lists YouTube **${VERSION}** (minSdk ${SDK}) as its first stable target, and Eternal's compatibility list on main does not include it. This PR adds only that version and keeps every existing entry.
+
+          ${checks}
+
+          Merging this PR to main starts release.yml, which tags a new patch release (commit type bump). eternal-android-builds then reads that release on its next scheduled run. Nothing was merged, tagged or released by this workflow.
+          EOF
+          )"
+          if ! number="$(gh api -X POST "repos/${GITHUB_REPOSITORY}/pulls" \
+                -f title="bump: support YouTube ${VERSION}" \
+                -f head="$BRANCH" -f base=main -f body="$body" --jq '.number')"; then
+            echo "::error::Could not open the PR (the repository setting that lets GitHub Actions create pull requests may be off). Deleting the pushed branch."
+            git push origin --delete "$BRANCH" || echo "::error::Could not delete branch ${BRANCH}; delete it by hand."
+            exit 1
+          fi
+          echo "::notice::Opened PR #${number} for YouTube ${VERSION}."
