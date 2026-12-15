@@ -51,10 +51,6 @@ private val YOUTUBE = Compatibility(
             minSdk = 29
         ),
         AppTarget(
-            version = "21.30.216",
-            minSdk = 29
-        ),
-        AppTarget(
             version = "21.28.208",
             minSdk = 29
         ),
