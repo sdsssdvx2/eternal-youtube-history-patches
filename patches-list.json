@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.11.1",
+  "version": "1.11.2",
   "patches": [
     {
       "name": "Eternal YouTube History",
@@ -21,13 +21,6 @@
           "targets": [
             {
               "version": "21.35.448",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "21.30.216",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
