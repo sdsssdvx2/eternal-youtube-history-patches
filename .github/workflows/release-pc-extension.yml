@@ -20,7 +20,7 @@ on:
       - '.github/workflows/release-pc-extension.yml'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: eternal-pc-extension-release-${{ github.ref }}
@@ -145,6 +145,9 @@ jobs:
 
   package:
     needs: windows-updater-smoke
+    # Only this job publishes the GitHub Release (main only), so only this job may write.
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
