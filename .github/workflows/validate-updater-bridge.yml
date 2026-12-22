@@ -8,6 +8,9 @@ on:
       - 'extensions/**'
       - '.github/workflows/validate-updater-bridge.yml'
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
