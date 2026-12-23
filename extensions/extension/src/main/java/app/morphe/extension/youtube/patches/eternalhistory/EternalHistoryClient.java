@@ -29,6 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.youtube.patches.VideoInformation;
+import app.morphe.extension.youtube.shared.PlayerType;
+import app.morphe.extension.youtube.shared.ShortsPlayerState;
 
 /**
  * Android thin client for the Eternal D1 ledger.
@@ -150,10 +152,28 @@ final class EternalHistoryClient {
         });
     }
 
+    /**
+     * A muted preview that autoplays inside a feed is not something the user opened. Regular
+     * videos always have a watch player (including minimized and picture-in-picture), and Shorts
+     * always have an attached Shorts player; anything else that reports time is a feed preview.
+     */
+    private static boolean isFeedPreview() {
+        if (ShortsPlayerState.isOpen()) return false;
+        final PlayerType type = PlayerType.getCurrent();
+        return type == PlayerType.INLINE_MINIMAL || type.isNoneOrHidden();
+    }
+
     static void onVideoTimeChanged(long videoTimeMs) {
         if (!EternalHistorySettings.ENABLED.get()) return;
         final String videoId = currentVideoId;
         if (videoId.length() != 11 || videoTimeMs < 0) return;
+
+        // Checked on every tick: opening the previewed video keeps the same video id, and counting
+        // then starts from the moment the real player appears.
+        if (isFeedPreview()) {
+            lastVideoTimeMs = videoTimeMs;
+            return;
+        }
 
         // Count actual forward playback, not a seek jump. AddOnApi normally fires ~once/sec.
         if (lastVideoTimeMs >= 0) {
