@@ -186,6 +186,7 @@ jobs:
             node tests/watch-later-selftest.mjs
             node tests/static-integration-selftest.mjs
             node tests/page-profile-regression-selftest.mjs
+            node tests/maintenance-lease-selftest.mjs
           )
 
           while IFS= read -r -d '' file; do
