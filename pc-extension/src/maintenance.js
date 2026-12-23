@@ -89,11 +89,12 @@
     try {
       const result = await requestPage('EYH_REQUEST_HISTORY', { maxPages: 3, useLoadedPage: false });
       const now = Date.now();
-      const records = (result.records || []).map(r => ({
+      // The list is newest first. Step back 1 ms per row so the order inside a day survives in lastSeenAt.
+      const records = (result.records || []).map((r, i) => ({
         ...r,
         source: 'youtube-history-auto',
         preciseWatchedAt: null,
-        discoveredAt: now
+        discoveredAt: now - i
       }));
       const stored = records.length
         ? await chrome.runtime.sendMessage({ type: 'UPSERT_RECORDS', records })
