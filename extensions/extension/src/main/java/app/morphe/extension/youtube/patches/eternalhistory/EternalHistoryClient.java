@@ -142,6 +142,10 @@ final class EternalHistoryClient {
         qualified = false;
         eventQueued = false;
         lastProgressBucket = -1;
+        // A new video with no player on screen is a preview until a real player shows up. Otherwise
+        // the answer for the video that was just closed would leak into the next feed preview.
+        feedPreview = true;
+        isFeedPreview();
 
         IO.execute(() -> {
             try {
@@ -157,7 +161,7 @@ final class EternalHistoryClient {
      * A muted preview that autoplays inside a feed is not something the user opened. Feed previews
      * (regular videos and the Shorts shelf) report INLINE_MINIMAL. NONE/HIDDEN is ambiguous: it is
      * seen for a preview that resumes when the user returns to the feed, and may also be reported
-     * for real playback whose player view is gone, so it keeps the last unambiguous answer.
+     * for real playback whose player view is gone, so it keeps the last answer for the same video.
      */
     private static boolean isFeedPreview() {
         final PlayerType type = PlayerType.getCurrent();
