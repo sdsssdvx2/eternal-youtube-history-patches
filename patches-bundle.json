@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T10:04:56",
-  "description": "## [1.11.2](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.1...v1.11.2) (2026-12-15)\n\n### 🐛 Bug Fixes\n\n* sync YouTube compatibility with stable Morphe release ([1265a2c](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/1265a2c5a842d6c71a047927caf86cac30d94047))",
-  "download_url": "https://github.com/sdsssdvx2/eternal-youtube-history-patches/releases/download/v1.11.2/patches-1.11.2.mpp",
+  "created_at": "2026-12-23T22:10:37",
+  "description": "## [1.11.3](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.2...v1.11.3) (2026-12-23)\n\n### 🐛 Bug Fixes\n\n* **youtube:** 새 영상이 시작될 때 미리보기 판정을 다시 잡음 ([4336daf](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/4336daf03c32d1061d3eceeaf3148715c0286980))\n* **youtube:** 피드에서 저절로 도는 미리보기는 시청 기록에 넣지 않음 ([61a99be](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/61a99beaac2e2ab1a919eb517959ba95cec5c875))\n* **youtube:** 화면 상태가 없을 때는 직전 상태를 따라 백그라운드 재생이 빠지지 않게 ([e007146](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/e007146771b71b286d6af1d00e82c87294b01ffd))",
+  "download_url": "https://github.com/sdsssdvx2/eternal-youtube-history-patches/releases/download/v1.11.3/patches-1.11.3.mpp",
   "signature_download_url": "",
-  "version": "1.11.2"
+  "version": "1.11.3"
 }

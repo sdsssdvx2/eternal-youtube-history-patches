@@ -1,3 +1,11 @@
+## [1.11.3](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.2...v1.11.3) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **youtube:** 새 영상이 시작될 때 미리보기 판정을 다시 잡음 ([4336daf](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/4336daf03c32d1061d3eceeaf3148715c0286980))
+* **youtube:** 피드에서 저절로 도는 미리보기는 시청 기록에 넣지 않음 ([61a99be](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/61a99beaac2e2ab1a919eb517959ba95cec5c875))
+* **youtube:** 화면 상태가 없을 때는 직전 상태를 따라 백그라운드 재생이 빠지지 않게 ([e007146](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/e007146771b71b286d6af1d00e82c87294b01ffd))
+
 ## [1.11.2](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.1...v1.11.2) (2026-12-15)
 
 ### 🐛 Bug Fixes
