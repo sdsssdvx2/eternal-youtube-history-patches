@@ -121,11 +121,13 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: eternal-youtube-history-patches
-      - name: Checkout official Morphe stable patches
+      - name: Checkout pinned Morphe patches
         uses: actions/checkout@v7
         with:
           repository: MorpheApp/morphe-patches
-          ref: ${{ needs.android-targets.outputs.morphe_tag }}
+          # Same tag as release.yml. morphe-patches builds together with the patcher and library below,
+          # so the three tags must match each other. Bump them together, here and in release.yml.
+          ref: v2.5.0
           path: morphe-patches
       - name: Checkout Morphe patcher
         uses: actions/checkout@v7
@@ -223,11 +225,13 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: eternal-youtube-history-patches
-      - name: Checkout official Morphe stable patches source
+      - name: Checkout pinned Morphe patches source
         uses: actions/checkout@v7
         with:
           repository: MorpheApp/morphe-patches
-          ref: ${{ needs.android-targets.outputs.morphe_tag }}
+          # Same tag as release.yml. morphe-patches builds together with the patcher and library below,
+          # so the three tags must match each other. Bump them together, here and in release.yml.
+          ref: v2.5.0
           path: morphe-patches
       - name: Checkout Morphe patcher
         uses: actions/checkout@v7
