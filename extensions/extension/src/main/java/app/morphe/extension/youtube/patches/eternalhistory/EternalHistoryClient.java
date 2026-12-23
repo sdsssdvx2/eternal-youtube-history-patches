@@ -29,6 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.youtube.patches.VideoInformation;
+import app.morphe.extension.youtube.shared.PlayerType;
+import app.morphe.extension.youtube.shared.ShortsPlayerState;
 
 /**
  * Android thin client for the Eternal D1 ledger.
@@ -65,6 +67,7 @@ final class EternalHistoryClient {
     private static long playedMs;
     private static boolean newSessionPending = true;
     private static boolean qualified;
+    private static boolean feedPreview;
     private static boolean eventQueued;
     private static int lastProgressBucket = -1;
 
@@ -139,6 +142,10 @@ final class EternalHistoryClient {
         qualified = false;
         eventQueued = false;
         lastProgressBucket = -1;
+        // A new video with no player on screen is a preview until a real player shows up. Otherwise
+        // the answer for the video that was just closed would leak into the next feed preview.
+        feedPreview = true;
+        isFeedPreview();
 
         IO.execute(() -> {
             try {
@@ -150,10 +157,37 @@ final class EternalHistoryClient {
         });
     }
 
+    /**
+     * A muted preview that autoplays inside a feed is not something the user opened. Feed previews
+     * (regular videos and the Shorts shelf) report INLINE_MINIMAL. NONE/HIDDEN is ambiguous: it is
+     * seen for a preview that resumes when the user returns to the feed, and may also be reported
+     * for real playback whose player view is gone, so it keeps the last answer for the same video.
+     */
+    private static boolean isFeedPreview() {
+        final PlayerType type = PlayerType.getCurrent();
+        if (ShortsPlayerState.isOpen()) {
+            feedPreview = false;
+        } else if (type == PlayerType.INLINE_MINIMAL) {
+            feedPreview = true;
+        } else if (!type.isNoneOrHidden()) {
+            feedPreview = false;
+        }
+        return feedPreview;
+    }
+
     static void onVideoTimeChanged(long videoTimeMs) {
         if (!EternalHistorySettings.ENABLED.get()) return;
         final String videoId = currentVideoId;
         if (videoId.length() != 11 || videoTimeMs < 0) return;
+
+        // Checked on every tick: opening the previewed video keeps the same video id, and counting
+        // then starts from the moment the real player appears.
+        if (isFeedPreview()) {
+            lastVideoTimeMs = videoTimeMs;
+            // The watch time of a preview that is opened later is the moment it was opened.
+            if (!qualified) sessionStartedAt = System.currentTimeMillis();
+            return;
+        }
 
         // Count actual forward playback, not a seek jump. AddOnApi normally fires ~once/sec.
         if (lastVideoTimeMs >= 0) {
