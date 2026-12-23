@@ -67,6 +67,7 @@ final class EternalHistoryClient {
     private static long playedMs;
     private static boolean newSessionPending = true;
     private static boolean qualified;
+    private static boolean feedPreview;
     private static boolean eventQueued;
     private static int lastProgressBucket = -1;
 
@@ -153,14 +154,21 @@ final class EternalHistoryClient {
     }
 
     /**
-     * A muted preview that autoplays inside a feed is not something the user opened. Regular
-     * videos always have a watch player (including minimized and picture-in-picture), and Shorts
-     * always have an attached Shorts player; anything else that reports time is a feed preview.
+     * A muted preview that autoplays inside a feed is not something the user opened. Feed previews
+     * (regular videos and the Shorts shelf) report INLINE_MINIMAL. NONE/HIDDEN is ambiguous: it is
+     * seen for a preview that resumes when the user returns to the feed, and may also be reported
+     * for real playback whose player view is gone, so it keeps the last unambiguous answer.
      */
     private static boolean isFeedPreview() {
-        if (ShortsPlayerState.isOpen()) return false;
         final PlayerType type = PlayerType.getCurrent();
-        return type == PlayerType.INLINE_MINIMAL || type.isNoneOrHidden();
+        if (ShortsPlayerState.isOpen()) {
+            feedPreview = false;
+        } else if (type == PlayerType.INLINE_MINIMAL) {
+            feedPreview = true;
+        } else if (!type.isNoneOrHidden()) {
+            feedPreview = false;
+        }
+        return feedPreview;
     }
 
     static void onVideoTimeChanged(long videoTimeMs) {
@@ -172,6 +180,8 @@ final class EternalHistoryClient {
         // then starts from the moment the real player appears.
         if (isFeedPreview()) {
             lastVideoTimeMs = videoTimeMs;
+            // The watch time of a preview that is opened later is the moment it was opened.
+            if (!qualified) sessionStartedAt = System.currentTimeMillis();
             return;
         }
 
