@@ -93,9 +93,13 @@ public final class EternalToolbarVisibilityGuard {
                 }
                 detachPrevious();
                 boundRootRef = new WeakReference<>(root);
+                // Do not capture root strongly from this static listener: it would defeat
+                // boundRootRef's WeakReference and keep a replaced Activity/root hierarchy alive.
                 preDrawListener = () -> {
-                    try { sync(root); }
-                    catch (Throwable t) {
+                    try {
+                        ViewGroup currentRoot = boundRootRef.get();
+                        if (currentRoot != null) sync(currentRoot);
+                    } catch (Throwable t) {
                         Logger.printDebug(() -> "Eternal toolbar visibility sync ignored: " + safeMessage(t));
                     }
                     return true;
