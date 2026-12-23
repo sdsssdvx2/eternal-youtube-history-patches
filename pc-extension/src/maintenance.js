@@ -81,7 +81,10 @@
   async function reconcileRecentHistory() {
     const leaseKey = 'eyhMaintenanceNextHistoryAt';
     if (runningHistory || document.visibilityState !== 'visible') return;
-    if (!(await claimDue(leaseKey, HISTORY_INTERVAL_MS))) return;
+    // Hold only a short lease while scanning: if the tab closes mid-scan, another tab retries
+    // in RETRY_MS instead of losing the whole hour. A finished scan extends it below.
+    const claimedAt = Date.now();
+    if (!(await claimDue(leaseKey, RETRY_MS))) return;
     runningHistory = true;
     try {
       const result = await requestPage('EYH_REQUEST_HISTORY', { maxPages: 3, useLoadedPage: false });
@@ -96,6 +99,7 @@
         ? await chrome.runtime.sendMessage({ type: 'UPSERT_RECORDS', records })
         : { inserted: 0, stored: 0 };
       await chrome.storage.local.set({
+        [leaseKey]: { nextAt: claimedAt + HISTORY_INTERVAL_MS, token: `done:${crypto.randomUUID()}` },
         eyhLastAutoHistoryReconcile: {
           at: now,
           pages: Number(result.pages || 0),
