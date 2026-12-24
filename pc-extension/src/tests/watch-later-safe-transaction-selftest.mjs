@@ -112,4 +112,50 @@ const legacy = {
 assert.deepEqual(core.undoVideoIds(legacy), ['AAAAAAAAAAA', 'CCCCCCCCCCC'],
   'v0.10.4 schema-1 journals need broad rollback because pre-request attempting was not persisted');
 
+// 0.11.5: 자동 정리를 끝까지 돌려 저장된 기록의 개수·상태를 본다(가짜 YouTube, 네트워크 없음).
+async function runAuto(removeStatus) {
+  const store = { watchLaterSafeAutoCleanupEnabled: true, watchLaterCleanupMinProgressPct: 90 };
+  const clone = v => JSON.parse(JSON.stringify(v));
+  const listeners = [];
+  const ids = ['AAAAAAAAAAA', 'BBBBBBBBBBB', 'CCCCCCCCCCC'];
+  const win = {
+    addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); },
+    postMessage: msg => {
+      const base = { source: 'eternal-youtube-history-page', target: 'eternal-youtube-history-content', type: 'EYH_WL_SAFE_RESULT', requestId: msg.requestId, ok: true };
+      const reply = msg.type === 'EYH_WL_SAFE_LIST_REQUEST'
+        ? { ...base, strict: true, complete: true, hasMore: false, terminalReason: 'no-continuation', pages: 1, entries: ids.map((videoId, i) => ({ videoId, setVideoId: `SET_${i}` })) }
+        : { ...base, status: removeStatus(msg.videoId) };
+      setTimeout(() => listeners.forEach(fn => fn({ source: win, data: reply })), 0);
+    }
+  };
+  const context = {
+    console, URLSearchParams, TextEncoder, crypto: globalThis.crypto, clearTimeout,
+    setTimeout: (fn, ms) => setTimeout(fn, ms > 60000 ? ms : 0),
+    window: win, location: { pathname: '/playlist', search: '?list=WL' },
+    document: { querySelector: () => null, querySelectorAll: () => [{ textContent: '동영상 3개' }] },
+    chrome: {
+      runtime: { id: 'x', sendMessage: async m => m.type === 'CHECK_WATCHED'
+        ? { watched: Object.fromEntries(ids.map(id => [id, true])), progress: { AAAAAAAAAAA: 100, BBBBBBBBBBB: 95, CCCCCCCCCCC: 10 } } : { pulled: 0 } },
+      storage: { local: { get: async d => ({ ...d, ...clone(Object.fromEntries(Object.keys(d).filter(k => k in store).map(k => [k, store[k]]))) }), set: async v => { Object.assign(store, clone(v)); } } }
+    }
+  };
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(src, 'watch-later-safe-core.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(src, 'watch-later-safe-auto.js'), 'utf8'), context);
+  for (let i = 0; i < 200; i += 1) {
+    await new Promise(r => setTimeout(r, 5));
+    if (['completed', 'partial'].includes(store.eyhWatchLaterSafeTransactionV1?.state)) break;
+  }
+  return store.eyhWatchLaterSafeTransactionV1;
+}
+const done = await runAuto(() => 'removed');
+assert.equal(done.state, 'completed');
+assert.equal(done.removedCount, 2, '지운 개수가 기록에 남아야 함');
+assert.deepEqual(done.candidates.map(x => x.status), ['removed', 'removed']);
+const failed = await runAuto(id => id === 'BBBBBBBBBBB' ? 'missing' : 'removed');
+assert.equal(failed.state, 'partial');
+assert.equal(failed.removedCount, 1);
+assert.deepEqual(failed.candidates.map(x => x.status), ['removed', 'missing']);
+
 console.log('PASS Watch Later safe transaction core self-test');
