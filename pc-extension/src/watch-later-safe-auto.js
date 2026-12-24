@@ -112,7 +112,10 @@
     if (!stored || stored.id !== tx.id || stored.journalDigest !== tx.journalDigest) {
       throw new Error('Watch Later 안전 journal 저장 확인에 실패했습니다.');
     }
-    return verifyStoredTransaction(stored);
+    await verifyStoredTransaction(stored);
+    // 저장된 사본이 아니라 넘겨받은 것을 그대로 돌려준다: 부른 쪽이 들고 있는 candidate에 적는 결과(removed·failed)가
+    // 다음 저장에 들어가야 개수와 되돌리기 판정이 맞는다(사본을 돌려주면 늘 attempting·0개로 남았음).
+    return tx;
   }
 
   async function archivePreviousTransaction() {
