@@ -34,6 +34,7 @@ final class EternalCleanupCoordinator {
         // The legacy direct-delete path remains locked independently. Manual cleanup always enters
         // the snapshot+journal+fresh-identity safe cleaner below and never changes the user's safe
         // automatic-cleanup preference.
+        EternalWatchLaterSafeCleaner.rememberJournal();
         if (EternalWatchLaterSafeUndo.hasUndoableTransaction()) {
             new AlertDialog.Builder(activity)
                     .setTitle("Watch Later 안전 정리")

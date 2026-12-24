@@ -155,7 +155,7 @@ jobs:
           for f in "$safe_cleaner" "$sweep" "$safe_undo"; do
             grep -F 'EternalWatchLaterTransactionStore.tryAcquireWriter()' "$f"
             grep -F 'EternalWatchLaterTransactionStore.releaseWriter()' "$f"
-            ! grep -F 'GET_SET_VIDEO_ID' "$f"
+            if grep -qF 'GET_SET_VIDEO_ID' "$f"; then echo "ambiguous next lookup in $f"; exit 1; fi
           done
           grep -F 'if (current == null || !undoable(current)) return;' "$tx_store"
           grep -F 'size < expectedListSize - 1' "$safe_cleaner"

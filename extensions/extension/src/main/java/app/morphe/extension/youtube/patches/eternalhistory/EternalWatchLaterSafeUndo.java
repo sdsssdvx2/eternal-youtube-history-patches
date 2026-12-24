@@ -124,6 +124,9 @@ final class EternalWatchLaterSafeUndo {
 
                 String videoId = candidate.optString("videoId", "");
                 try {
+                    // Before the add request: a crash right after it must not let automatic cleanup
+                    // remove the restored video again.
+                    EternalWatchLaterTransactionStore.keepFromAutomaticCleanup(videoId);
                     Entry existing = resolveEntryStrict(videoId);
                     if (existing != null) {
                         candidate.put("undoStatus", "already_present");
@@ -136,9 +139,6 @@ final class EternalWatchLaterSafeUndo {
                 } catch (Throwable t) {
                     candidate.put("undoStatus", "failed");
                     candidate.put("undoError", safeMessage(t));
-                }
-                if (!"failed".equals(candidate.optString("undoStatus", ""))) {
-                    EternalWatchLaterTransactionStore.keepFromAutomaticCleanup(videoId);
                 }
                 candidate.put("undoAt", System.currentTimeMillis());
                 EternalWatchLaterTransactionStore.recalcCounts(durable);

@@ -46,6 +46,13 @@ final class EternalWatchLaterSafeCleaner {
     private static final AtomicBoolean running = new AtomicBoolean();
     private static volatile String lastStatus = "아직 실행하지 않음";
 
+    /** Journal the user was told about when starting a manual cleanup. */
+    private static volatile String journalAtStart = "";
+
+    static void rememberJournal() {
+        journalAtStart = EternalWatchLaterTransactionStore.currentStamp();
+    }
+
     static void previewAndConfirmCleanup(Activity activity) {
         if (activity == null) return;
         if (!running.compareAndSet(false, true)) {
@@ -116,6 +123,9 @@ final class EternalWatchLaterSafeCleaner {
         JSONObject durable = null;
         try {
             ensureSignedIn();
+            if (!journalAtStart.equals(EternalWatchLaterTransactionStore.currentStamp())) {
+                throw new IllegalStateException("확인하는 동안 자동 정리가 끝났습니다. 다시 눌러 주세요.");
+            }
             EternalWatchLaterTransactionStore.archiveCurrentIfReplaceable();
 
             // Full snapshot/journal must survive process death before any write to YouTube.
@@ -388,7 +398,12 @@ final class EternalWatchLaterSafeCleaner {
     }
 
     static int countCompleteList() throws Exception {
-        return listWatchLaterStrict(MAX_PAGES).entries.size();
+        int first = listWatchLaterStrict(MAX_PAGES).entries.size();
+        int second = listWatchLaterStrict(MAX_PAGES).entries.size();
+        if (first != second) {
+            throw new IllegalStateException("Watch Later 개수가 " + first + "개와 " + second + "개로 달라 중단합니다.");
+        }
+        return second;
     }
 
     /** Strict full enumeration. Any pagination ambiguity is an exception, never a terminal list. */

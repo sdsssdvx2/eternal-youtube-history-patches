@@ -166,6 +166,16 @@ final class EternalWatchLaterTransactionStore {
         return "removed".equals(status) || "attempting".equals(status) || "failed".equals(status);
     }
 
+    /** Changes whenever the current journal is rewritten. */
+    static String currentStamp() {
+        try {
+            JSONObject tx = loadCurrent();
+            return tx == null ? "" : tx.optString("id", "") + '@' + tx.optLong("updatedAt", 0L);
+        } catch (Throwable t) {
+            return "unreadable";
+        }
+    }
+
     static boolean hasUndoableCurrent() {
         try {
             return undoable(loadCurrent());
