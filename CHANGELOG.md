@@ -1,3 +1,11 @@
+## [1.11.4](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.3...v1.11.4) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* **android:** 나중에 볼 정리가 첫 영상에서 멈추고 그 뒤 영영 막히던 것 ([85ddbdd](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/85ddbdd94f7cbdedc54d2d5b8cfc824e3c43c97e))
+* **android:** 나중에 볼 정리의 겹침·기록 유실·교착 막기 ([0b3c69b](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/0b3c69ba345753d1bc7e2eb5a567684cbfa9fc97))
+* **android:** 확인창이 떠 있는 동안 바뀐 정리 기록과 되돌린 영상 제외 보강 ([69a0bc1](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/69a0bc1f4bcb0a184565c7517bc7d78f531563e5))
+
 ## [1.11.3](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.2...v1.11.3) (2026-12-23)
 
 ### 🐛 Bug Fixes
