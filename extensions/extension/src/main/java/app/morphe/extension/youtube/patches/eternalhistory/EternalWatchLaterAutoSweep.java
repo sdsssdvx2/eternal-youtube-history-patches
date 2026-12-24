@@ -41,6 +41,9 @@ final class EternalWatchLaterAutoSweep {
     private static final long SUCCESS_INTERVAL_MS = 6L * 60L * 60L * 1000L;
     private static final long FAILURE_RETRY_MS = 30L * 60L * 1000L;
     private static final long UNDO_RETENTION_MS = 24L * 60L * 60L * 1000L;
+    /** Every removal re-reads the list, so one run stays well inside the 10 minute job limit. */
+    private static final int MAX_REMOVALS_PER_RUN = 10;
+    private static volatile boolean stopRequested;
     private static final AtomicBoolean running = new AtomicBoolean();
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(() -> {
@@ -64,6 +67,7 @@ final class EternalWatchLaterAutoSweep {
             complete(completion);
             return;
         }
+        stopRequested = false;
         IO.execute(() -> {
             try {
                 Context context = Utils.getContext();
@@ -92,7 +96,16 @@ final class EternalWatchLaterAutoSweep {
                 }
                 ensureSignedIn();
 
-                SweepResult result = sweepTransactional();
+                if (!EternalWatchLaterTransactionStore.tryAcquireWriter()) {
+                    lastStatus = "보류: 다른 정리나 되돌리기가 진행 중";
+                    return;
+                }
+                SweepResult result;
+                try {
+                    result = sweepTransactional();
+                } finally {
+                    EternalWatchLaterTransactionStore.releaseWriter();
+                }
                 lastStatus = "자동 안전 정리: 페이지 " + result.pages
                         + ", 확인 " + result.scanned
                         + ", 대상 " + result.qualified
@@ -111,6 +124,11 @@ final class EternalWatchLaterAutoSweep {
                 complete(completion);
             }
         });
+    }
+
+    /** The system ended the job window: finish the current video, then stop before the next one. */
+    static void requestStop() {
+        stopRequested = true;
     }
 
     static String diagnosticSummary() {
@@ -154,6 +172,7 @@ final class EternalWatchLaterAutoSweep {
             if (!sameMembership(originalSnapshot, confirmed.entries)) {
                 throw new IllegalStateException("자동 정리 준비 중 Watch Later 멤버십이 바뀌어 삭제하지 않습니다.");
             }
+            EternalWatchLaterSafeCleaner.beginIdentityChecks(confirmed.entries.size());
             durable.put("confirmedPages", confirmed.pages);
             durable.put("verifiedAt", System.currentTimeMillis());
             durable.put("state", "verified");
@@ -166,7 +185,7 @@ final class EternalWatchLaterAutoSweep {
             JSONArray durableCandidates = durable.optJSONArray("candidates");
             if (durableCandidates == null) throw new IllegalStateException("안전 journal에 정리 대상이 없습니다.");
 
-            for (int i = 0; i < durableCandidates.length() && !stop; i++) {
+            for (int i = 0; i < durableCandidates.length() && !stop && !stopRequested; i++) {
                 durableCandidates = durable.optJSONArray("candidates");
                 JSONObject candidate = durableCandidates == null ? null : durableCandidates.optJSONObject(i);
                 if (candidate == null || !"prepared".equals(candidate.optString("status", "prepared"))) continue;
@@ -270,29 +289,27 @@ final class EternalWatchLaterAutoSweep {
     }
 
     /**
-     * A journal that proves no delete request was ever sent has nothing to undo, so it must not block
-     * later sweeps. Any journal with a sent or uncertain delete, finished or not, keeps its undo
-     * evidence for at least 24 hours before the next automatic transaction may archive it.
+     * A journal with nothing left to undo must not block later sweeps. Any journal with a sent or
+     * uncertain delete, finished or not, keeps its undo evidence for at least 24 hours after its last
+     * change before the next automatic transaction may archive it.
      */
     private static void ensurePreviousJournalReplaceable() throws Exception {
         JSONObject current = EternalWatchLaterTransactionStore.loadCurrent();
         if (current == null) return;
-        String state = current.optString("state", "");
-        if ("undo_partial".equals(state) || "undoing".equals(state)) {
-            throw new IllegalStateException("끝나지 않은 되돌리기를 먼저 확인해야 해 자동 정리를 보류합니다.");
-        }
-        if (EternalWatchLaterTransactionStore.hasUndoableCurrent()) {
-            long retainUntil = current.optLong("undoRetentionUntil", 0L);
-            long completedAt = current.optLong("completedAt", current.optLong("updatedAt", 0L));
-            if (retainUntil <= 0L && completedAt > 0L) retainUntil = completedAt + UNDO_RETENTION_MS;
-            if (retainUntil <= 0L || System.currentTimeMillis() < retainUntil) {
+        if (EternalWatchLaterTransactionStore.undoable(current)) {
+            long lastChange = Math.max(current.optLong("completedAt", 0L), current.optLong("updatedAt", 0L));
+            long retainUntil = Math.max(current.optLong("undoRetentionUntil", 0L), lastChange + UNDO_RETENTION_MS);
+            if (lastChange <= 0L || System.currentTimeMillis() < retainUntil) {
                 throw new IllegalStateException("마지막 안전 정리의 되돌리기 기간이 남아 있어 자동 정리를 보류합니다.");
             }
-            if ("prepared".equals(state) || "verified".equals(state) || "removing".equals(state)) {
-                // The process died mid-cleanup and the undo window is over: close it as partial so the
-                // evidence can move to the previous journal instead of blocking every later sweep.
+            // The process died mid-run and the undo window is over: close the journal so its evidence
+            // can move to the previous journal instead of blocking every later sweep.
+            String state = current.optString("state", "");
+            if ("undoing".equals(state)) {
+                current.put("state", "undo_partial");
+                EternalWatchLaterTransactionStore.saveVerified(current);
+            } else if ("prepared".equals(state) || "verified".equals(state) || "removing".equals(state)) {
                 current.put("state", "partial");
-                current.put("fatalError", "정리 도중 앱이 끝남");
                 EternalWatchLaterTransactionStore.saveVerified(current);
             }
         }
@@ -333,7 +350,10 @@ final class EternalWatchLaterAutoSweep {
     private static JSONArray candidatesJson(LinkedHashMap<String, Entry> entries,
                                              Map<String, Float> progress, int threshold) throws Exception {
         JSONArray out = new JSONArray();
+        Set<String> kept = EternalWatchLaterTransactionStore.keptFromAutomaticCleanup();
         for (Entry e : entries.values()) {
+            if (out.length() >= MAX_REMOVALS_PER_RUN) break;
+            if (kept.contains(e.videoId)) continue;
             Float pct = progress.get(e.videoId);
             if (pct == null || pct < 0f || pct < threshold) continue;
             JSONObject item = new JSONObject();
@@ -368,29 +388,13 @@ final class EternalWatchLaterAutoSweep {
         return expected.equals(actual);
     }
 
+    /**
+     * Identity comes from the same strict playlist enumeration that built the snapshot. The lighter
+     * `next` payload is not used: for some accounts it pairs one setVideoId with two videos.
+     */
     private static Entry resolveEntryStrict(String videoId) throws Exception {
-        if (!EternalWatchLaterPayload.validVideoId(videoId)) {
-            throw new IllegalArgumentException("올바르지 않은 videoId입니다.");
-        }
-        byte[] body = PlaylistRoutes.getSetVideoIdBody(videoId, WATCH_LATER);
-        JSONObject json = request(PlaylistRoutes.GET_SET_VIDEO_ID, body);
-        StrictPairMap parsed = new StrictPairMap();
-        EternalWatchLaterPayload.collect(json, parsed, new ArrayList<>(), 0);
-        // YouTube's `next` payload can pair one setVideoId with two videos. Never guess from it: read the
-        // complete list again through the same strict enumeration that built the snapshot.
-        if (parsed.conflict) {
-            String setVideoId = EternalWatchLaterSafeCleaner.findSetVideoIdInFullList(videoId);
-            return setVideoId == null ? null : new Entry(videoId, setVideoId);
-        }
-        Entry found = null;
-        for (Map.Entry<String, String> pair : parsed.entrySet()) {
-            if (!videoId.equals(pair.getValue())) continue;
-            if (found != null && !found.setVideoId.equals(pair.getKey())) {
-                throw new IllegalStateException("현재 videoId에 setVideoId가 둘 이상이라 쓰기 작업을 중단합니다.");
-            }
-            found = new Entry(videoId, pair.getKey());
-        }
-        return found;
+        String setVideoId = EternalWatchLaterSafeCleaner.findCurrentSetVideoId(videoId);
+        return setVideoId == null ? null : new Entry(videoId, setVideoId);
     }
 
     private static boolean removeFreshEntry(Entry fresh) throws Exception {

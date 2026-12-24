@@ -1,6 +1,10 @@
 package app.morphe.extension.youtube.patches.eternalhistory;
 
 import android.content.Context;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Set;
+import java.util.HashSet;
+import android.content.SharedPreferences;
 import android.util.AtomicFile;
 
 import org.json.JSONArray;
@@ -22,6 +26,36 @@ final class EternalWatchLaterTransactionStore {
     private static final int MAX_JOURNAL_BYTES = 4 * 1024 * 1024;
     private static final String CURRENT_FILE = "eternal-watch-later-transaction-v2.json";
     private static final String PREVIOUS_FILE = "eternal-watch-later-transaction-v2.previous.json";
+
+    /** One writer at a time: manual cleanup, automatic cleanup and undo all share the single journal. */
+    private static final AtomicBoolean writer = new AtomicBoolean();
+
+    static boolean tryAcquireWriter() {
+        return writer.compareAndSet(false, true);
+    }
+
+    static void releaseWriter() {
+        writer.set(false);
+    }
+
+    /** Videos the user put back with undo. Automatic cleanup must not remove them again. */
+    static void keepFromAutomaticCleanup(String videoId) {
+        SharedPreferences prefs = keepPreferences();
+        Set<String> kept = new HashSet<>(prefs.getStringSet(KEEP_KEY, new HashSet<>()));
+        if (kept.add(videoId)) prefs.edit().putStringSet(KEEP_KEY, kept).commit();
+    }
+
+    static Set<String> keptFromAutomaticCleanup() {
+        return new HashSet<>(keepPreferences().getStringSet(KEEP_KEY, new HashSet<>()));
+    }
+
+    private static SharedPreferences keepPreferences() {
+        Context context = Utils.getContext();
+        if (context == null) throw new IllegalStateException("Android Context를 가져올 수 없습니다.");
+        return context.getSharedPreferences("eternal_history_watch_later_keep", Context.MODE_PRIVATE);
+    }
+
+    private static final String KEEP_KEY = "undone_video_ids";
 
     static synchronized JSONObject saveVerified(JSONObject transaction) throws Exception {
         if (transaction == null) throw new IllegalArgumentException("transaction == null");
@@ -53,10 +87,13 @@ final class EternalWatchLaterTransactionStore {
      * An unfinished journal is replaceable only when every candidate proves that no delete request
      * could have been sent. Once any entry is removed/attempting/failed, rollback evidence is kept
      * until the user runs undo.
+     *
+     * A journal with nothing left to undo is simply replaced. Copying it over the previous journal
+     * could destroy the only evidence of an earlier cleanup.
      */
     static synchronized void archiveCurrentIfReplaceable() throws Exception {
         JSONObject current = loadCurrent();
-        if (current == null) return;
+        if (current == null || !undoable(current)) return;
         String state = current.optString("state", "");
         boolean unfinished = "prepared".equals(state) || "verified".equals(state)
                 || "removing".equals(state) || "undoing".equals(state);
@@ -131,21 +168,24 @@ final class EternalWatchLaterTransactionStore {
 
     static boolean hasUndoableCurrent() {
         try {
-            JSONObject tx = loadCurrent();
-            if (tx == null || "undone".equals(tx.optString("state", ""))) return false;
-            JSONArray candidates = tx.optJSONArray("candidates");
-            if (candidates == null) return false;
-            for (int i = 0; i < candidates.length(); i++) {
-                JSONObject c = candidates.optJSONObject(i);
-                if (shouldRestore(c)) {
-                    String undo = c == null ? "" : c.optString("undoStatus", "pending");
-                    if (!"restored".equals(undo) && !"already_present".equals(undo)) return true;
-                }
-            }
-            return false;
+            return undoable(loadCurrent());
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    /** True while at least one sent or uncertain delete has not been put back. */
+    static boolean undoable(JSONObject tx) {
+        if (tx == null || "undone".equals(tx.optString("state", ""))) return false;
+        JSONArray candidates = tx.optJSONArray("candidates");
+        if (candidates == null) return false;
+        for (int i = 0; i < candidates.length(); i++) {
+            JSONObject c = candidates.optJSONObject(i);
+            if (!shouldRestore(c)) continue;
+            String undo = c.optString("undoStatus", "pending");
+            if (!"restored".equals(undo) && !"already_present".equals(undo)) return true;
+        }
+        return false;
     }
 
     static String diagnosticSummary() {
