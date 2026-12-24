@@ -9,8 +9,6 @@ import org.json.JSONObject;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -90,9 +88,21 @@ final class EternalWatchLaterSafeUndo {
         activity.runOnUiThread(() -> Utils.showToastShort(message));
     }
 
-    private static void executeUndo(Activity activity, JSONObject tx) {
+    private static void executeUndo(Activity activity, JSONObject shown) {
+        if (!EternalWatchLaterTransactionStore.tryAcquireWriter()) {
+            running.set(false);
+            lastStatus = "다른 정리가 진행 중이라 되돌리기를 시작하지 않음";
+            activity.runOnUiThread(() -> Utils.showToastLong(lastStatus));
+            return;
+        }
         try {
             ensureSignedIn();
+            // The journal may have moved on while the dialog was open.
+            JSONObject tx = EternalWatchLaterTransactionStore.loadCurrent();
+            if (tx == null || !shown.optString("id", "").equals(tx.optString("id", ""))) {
+                throw new IllegalStateException("그 사이 정리 기록이 바뀌었습니다. 다시 눌러 주세요.");
+            }
+            EternalWatchLaterSafeCleaner.beginIdentityChecks(EternalWatchLaterSafeCleaner.countCompleteList());
             tx.put("state", "undoing");
             tx.put("undoStartedAt", System.currentTimeMillis());
             JSONObject durable = EternalWatchLaterTransactionStore.saveVerified(tx);
@@ -114,6 +124,9 @@ final class EternalWatchLaterSafeUndo {
 
                 String videoId = candidate.optString("videoId", "");
                 try {
+                    // Before the add request: a crash right after it must not let automatic cleanup
+                    // remove the restored video again.
+                    EternalWatchLaterTransactionStore.keepFromAutomaticCleanup(videoId);
                     Entry existing = resolveEntryStrict(videoId);
                     if (existing != null) {
                         candidate.put("undoStatus", "already_present");
@@ -148,6 +161,7 @@ final class EternalWatchLaterSafeUndo {
             lastStatus = "되돌리기 중단: " + safeMessage(t);
             activity.runOnUiThread(() -> Utils.showToastLong(lastStatus));
         } finally {
+            EternalWatchLaterTransactionStore.releaseWriter();
             running.set(false);
         }
     }
@@ -156,24 +170,13 @@ final class EternalWatchLaterSafeUndo {
         return "안전 되돌리기=" + (running.get() ? "진행 중" : lastStatus);
     }
 
+    /**
+     * Identity comes from the same strict playlist enumeration that built the snapshot. The lighter
+     * `next` payload is not used: for some accounts it pairs one setVideoId with two videos.
+     */
     private static Entry resolveEntryStrict(String videoId) throws Exception {
-        if (!EternalWatchLaterPayload.validVideoId(videoId)) {
-            throw new IllegalArgumentException("올바르지 않은 videoId입니다.");
-        }
-        byte[] body = PlaylistRoutes.getSetVideoIdBody(videoId, WATCH_LATER);
-        JSONObject json = request(PlaylistRoutes.GET_SET_VIDEO_ID, body);
-        StrictPairMap parsed = new StrictPairMap();
-        EternalWatchLaterPayload.collect(json, parsed, new ArrayList<>(), 0);
-        if (parsed.conflict) throw new IllegalStateException("현재 Watch Later 식별자가 모호해 복구를 중단합니다.");
-        Entry found = null;
-        for (Map.Entry<String, String> pair : parsed.entrySet()) {
-            if (!videoId.equals(pair.getValue())) continue;
-            if (found != null && !found.setVideoId.equals(pair.getKey())) {
-                throw new IllegalStateException("현재 videoId에 setVideoId가 둘 이상이라 복구를 중단합니다.");
-            }
-            found = new Entry(videoId, pair.getKey());
-        }
-        return found;
+        String setVideoId = EternalWatchLaterSafeCleaner.findCurrentSetVideoId(videoId);
+        return setVideoId == null ? null : new Entry(videoId, setVideoId);
     }
 
     private static boolean addEntry(String videoId) throws Exception {
@@ -228,15 +231,6 @@ final class EternalWatchLaterSafeUndo {
     private static String safeMessage(Throwable t) {
         String m = t == null ? null : t.getMessage();
         return m == null || m.trim().isEmpty() ? (t == null ? "unknown" : t.getClass().getSimpleName()) : m;
-    }
-
-    private static final class StrictPairMap extends LinkedHashMap<String, String> {
-        boolean conflict;
-        @Override public String put(String key, String value) {
-            String old = get(key);
-            if (old != null && !old.equals(value)) conflict = true;
-            return super.put(key, value);
-        }
     }
 
     private static final class Entry {

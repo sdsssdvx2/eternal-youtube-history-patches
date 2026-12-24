@@ -46,6 +46,13 @@ final class EternalWatchLaterSafeCleaner {
     private static final AtomicBoolean running = new AtomicBoolean();
     private static volatile String lastStatus = "아직 실행하지 않음";
 
+    /** Journal the user was told about when starting a manual cleanup. */
+    private static volatile String journalAtStart = "";
+
+    static void rememberJournal() {
+        journalAtStart = EternalWatchLaterTransactionStore.currentStamp();
+    }
+
     static void previewAndConfirmCleanup(Activity activity) {
         if (activity == null) return;
         if (!running.compareAndSet(false, true)) {
@@ -107,9 +114,18 @@ final class EternalWatchLaterSafeCleaner {
     }
 
     private static void executeCleanup(Activity activity, JSONObject tx) {
+        if (!EternalWatchLaterTransactionStore.tryAcquireWriter()) {
+            running.set(false);
+            lastStatus = "다른 정리나 되돌리기가 진행 중이라 시작하지 않음";
+            activity.runOnUiThread(() -> Utils.showToastLong(lastStatus));
+            return;
+        }
         JSONObject durable = null;
         try {
             ensureSignedIn();
+            if (!journalAtStart.equals(EternalWatchLaterTransactionStore.currentStamp())) {
+                throw new IllegalStateException("확인하는 동안 자동 정리가 끝났습니다. 다시 눌러 주세요.");
+            }
             EternalWatchLaterTransactionStore.archiveCurrentIfReplaceable();
 
             // Full snapshot/journal must survive process death before any write to YouTube.
@@ -127,6 +143,7 @@ final class EternalWatchLaterSafeCleaner {
             if (!sameMembership(originalSnapshot, confirmed.entries)) {
                 throw new IllegalStateException("확인창 이후 Watch Later 멤버십이 바뀌어 삭제하지 않습니다.");
             }
+            beginIdentityChecks(confirmed.entries.size());
             durable.put("confirmedPages", confirmed.pages);
             durable.put("verifiedAt", System.currentTimeMillis());
             durable.put("state", "verified");
@@ -246,6 +263,7 @@ final class EternalWatchLaterSafeCleaner {
             } catch (Throwable ignored) { }
             activity.runOnUiThread(() -> Utils.showToastLong(lastStatus));
         } finally {
+            EternalWatchLaterTransactionStore.releaseWriter();
             running.set(false);
         }
     }
@@ -328,24 +346,42 @@ final class EternalWatchLaterSafeCleaner {
         return expected.equals(actual);
     }
 
+    /**
+     * Identity comes from the same strict playlist enumeration that built the snapshot. The lighter
+     * `next` payload is not used: for some accounts it pairs one setVideoId with two videos.
+     */
     private static Entry resolveEntryStrict(String videoId) throws Exception {
+        String setVideoId = findCurrentSetVideoId(videoId);
+        return setVideoId == null ? null : new Entry(videoId, setVideoId);
+    }
+
+    /** Size of the last complete enumeration in this transaction; guards against a truncated list. */
+    private static volatile int expectedListSize;
+
+    /** Call after each verified complete enumeration, while holding the journal writer lock. */
+    static void beginIdentityChecks(int completeListSize) {
+        expectedListSize = completeListSize;
+    }
+
+    /**
+     * Stops at the page that lists the video. Null means a complete list without the video, and is
+     * accepted only when at most one entry disappeared since the last complete list.
+     */
+    static String findCurrentSetVideoId(String videoId) throws Exception {
         if (!EternalWatchLaterPayload.validVideoId(videoId)) {
             throw new IllegalArgumentException("올바르지 않은 videoId입니다.");
         }
-        byte[] body = PlaylistRoutes.getSetVideoIdBody(videoId, WATCH_LATER);
-        JSONObject json = request(PlaylistRoutes.GET_SET_VIDEO_ID, body);
-        StrictPairMap parsed = new StrictPairMap();
-        EternalWatchLaterPayload.collect(json, parsed, new ArrayList<>(), 0);
-        if (parsed.conflict) throw new IllegalStateException("현재 Watch Later 식별자가 모호해 쓰기 작업을 중단합니다.");
-        Entry found = null;
-        for (Map.Entry<String, String> pair : parsed.entrySet()) {
-            if (!videoId.equals(pair.getValue())) continue;
-            if (found != null && !found.setVideoId.equals(pair.getKey())) {
-                throw new IllegalStateException("현재 videoId에 setVideoId가 둘 이상이라 쓰기 작업을 중단합니다.");
-            }
-            found = new Entry(videoId, pair.getKey());
+        ListResult list = listWatchLaterStrict(MAX_PAGES, videoId);
+        for (Entry e : list.entries.values()) {
+            if (videoId.equals(e.videoId)) return e.setVideoId;
         }
-        return found;
+        int size = list.entries.size();
+        if (size == 0 || size < expectedListSize - 1) {
+            throw new IllegalStateException("Watch Later 목록이 " + expectedListSize + "개에서 " + size
+                    + "개로 줄어 잘린 응답일 수 있으므로 중단합니다.");
+        }
+        expectedListSize = size;
+        return null;
     }
 
     private static boolean removeFreshEntry(Entry fresh) throws Exception {
@@ -361,8 +397,22 @@ final class EternalWatchLaterSafeCleaner {
         return false;
     }
 
+    static int countCompleteList() throws Exception {
+        int first = listWatchLaterStrict(MAX_PAGES).entries.size();
+        int second = listWatchLaterStrict(MAX_PAGES).entries.size();
+        if (first != second) {
+            throw new IllegalStateException("Watch Later 개수가 " + first + "개와 " + second + "개로 달라 중단합니다.");
+        }
+        return second;
+    }
+
     /** Strict full enumeration. Any pagination ambiguity is an exception, never a terminal list. */
     private static ListResult listWatchLaterStrict(int maxPages) throws Exception {
+        return listWatchLaterStrict(maxPages, null);
+    }
+
+    /** With a videoId, returns early once a conflict-free page lists it; otherwise reads every page. */
+    private static ListResult listWatchLaterStrict(int maxPages, String stopAtVideoId) throws Exception {
         LinkedHashMap<String, Entry> entries = new LinkedHashMap<>();
         Map<String, String> byVideo = new HashMap<>();
         Set<String> consumedTokens = new HashSet<>();
@@ -404,6 +454,8 @@ final class EternalWatchLaterSafeCleaner {
                     throw new IllegalStateException("Watch Later 항목이 안전 한도를 초과합니다.");
                 }
             }
+
+            if (stopAtVideoId != null && byVideo.containsKey(stopAtVideoId)) return new ListResult(entries, pages);
 
             LinkedHashSet<String> pageTokens = new LinkedHashSet<>();
             for (String token : rawContinuations) {

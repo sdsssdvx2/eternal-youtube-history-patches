@@ -85,6 +85,7 @@ public final class EternalWatchLaterJobService extends JobService {
 
     @Override
     public boolean onStopJob(JobParameters params) {
+        EternalWatchLaterAutoSweep.requestStop();
         running.set(false);
         return true;
     }
