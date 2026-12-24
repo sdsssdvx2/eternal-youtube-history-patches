@@ -336,7 +336,12 @@ final class EternalWatchLaterSafeCleaner {
         JSONObject json = request(PlaylistRoutes.GET_SET_VIDEO_ID, body);
         StrictPairMap parsed = new StrictPairMap();
         EternalWatchLaterPayload.collect(json, parsed, new ArrayList<>(), 0);
-        if (parsed.conflict) throw new IllegalStateException("현재 Watch Later 식별자가 모호해 쓰기 작업을 중단합니다.");
+        // YouTube's `next` payload can pair one setVideoId with two videos. Never guess from it: read the
+        // complete list again through the same strict enumeration that built the snapshot.
+        if (parsed.conflict) {
+            String setVideoId = findSetVideoIdInFullList(videoId);
+            return setVideoId == null ? null : new Entry(videoId, setVideoId);
+        }
         Entry found = null;
         for (Map.Entry<String, String> pair : parsed.entrySet()) {
             if (!videoId.equals(pair.getValue())) continue;
@@ -346,6 +351,22 @@ final class EternalWatchLaterSafeCleaner {
             found = new Entry(videoId, pair.getKey());
         }
         return found;
+    }
+
+    /**
+     * Authoritative fallback for an ambiguous `next` payload: strict full enumeration, which throws on
+     * any mapping or pagination ambiguity. Returns null only when a non-empty complete list does not
+     * contain the video.
+     */
+    static String findSetVideoIdInFullList(String videoId) throws Exception {
+        ListResult full = listWatchLaterStrict(MAX_PAGES);
+        if (full.entries.isEmpty()) {
+            throw new IllegalStateException("전체 목록이 0개로 파싱되어 현재 항목을 확인할 수 없습니다.");
+        }
+        for (Entry e : full.entries.values()) {
+            if (videoId.equals(e.videoId)) return e.setVideoId;
+        }
+        return null;
     }
 
     private static boolean removeFreshEntry(Entry fresh) throws Exception {

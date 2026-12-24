@@ -270,17 +270,16 @@ final class EternalWatchLaterAutoSweep {
     }
 
     /**
-     * Never overwrite an unfinished/partial journal. A successful automatic cleanup keeps its undo
+     * A journal that proves no delete request was ever sent has nothing to undo, so it must not block
+     * later sweeps. Any journal with a sent or uncertain delete, finished or not, keeps its undo
      * evidence for at least 24 hours before the next automatic transaction may archive it.
      */
     private static void ensurePreviousJournalReplaceable() throws Exception {
         JSONObject current = EternalWatchLaterTransactionStore.loadCurrent();
         if (current == null) return;
         String state = current.optString("state", "");
-        if ("partial".equals(state) || "undo_partial".equals(state)
-                || "prepared".equals(state) || "verified".equals(state)
-                || "removing".equals(state) || "undoing".equals(state)) {
-            throw new IllegalStateException("이전 안전 정리 기록을 먼저 확인해야 해 자동 정리를 보류합니다.");
+        if ("undo_partial".equals(state) || "undoing".equals(state)) {
+            throw new IllegalStateException("끝나지 않은 되돌리기를 먼저 확인해야 해 자동 정리를 보류합니다.");
         }
         if (EternalWatchLaterTransactionStore.hasUndoableCurrent()) {
             long retainUntil = current.optLong("undoRetentionUntil", 0L);
@@ -288,6 +287,13 @@ final class EternalWatchLaterAutoSweep {
             if (retainUntil <= 0L && completedAt > 0L) retainUntil = completedAt + UNDO_RETENTION_MS;
             if (retainUntil <= 0L || System.currentTimeMillis() < retainUntil) {
                 throw new IllegalStateException("마지막 안전 정리의 되돌리기 기간이 남아 있어 자동 정리를 보류합니다.");
+            }
+            if ("prepared".equals(state) || "verified".equals(state) || "removing".equals(state)) {
+                // The process died mid-cleanup and the undo window is over: close it as partial so the
+                // evidence can move to the previous journal instead of blocking every later sweep.
+                current.put("state", "partial");
+                current.put("fatalError", "정리 도중 앱이 끝남");
+                EternalWatchLaterTransactionStore.saveVerified(current);
             }
         }
         EternalWatchLaterTransactionStore.archiveCurrentIfReplaceable();
@@ -370,7 +376,12 @@ final class EternalWatchLaterAutoSweep {
         JSONObject json = request(PlaylistRoutes.GET_SET_VIDEO_ID, body);
         StrictPairMap parsed = new StrictPairMap();
         EternalWatchLaterPayload.collect(json, parsed, new ArrayList<>(), 0);
-        if (parsed.conflict) throw new IllegalStateException("현재 Watch Later 식별자가 모호해 쓰기 작업을 중단합니다.");
+        // YouTube's `next` payload can pair one setVideoId with two videos. Never guess from it: read the
+        // complete list again through the same strict enumeration that built the snapshot.
+        if (parsed.conflict) {
+            String setVideoId = EternalWatchLaterSafeCleaner.findSetVideoIdInFullList(videoId);
+            return setVideoId == null ? null : new Entry(videoId, setVideoId);
+        }
         Entry found = null;
         for (Map.Entry<String, String> pair : parsed.entrySet()) {
             if (!videoId.equals(pair.getValue())) continue;

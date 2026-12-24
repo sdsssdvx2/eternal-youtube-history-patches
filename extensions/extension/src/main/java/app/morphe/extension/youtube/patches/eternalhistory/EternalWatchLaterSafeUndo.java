@@ -164,7 +164,12 @@ final class EternalWatchLaterSafeUndo {
         JSONObject json = request(PlaylistRoutes.GET_SET_VIDEO_ID, body);
         StrictPairMap parsed = new StrictPairMap();
         EternalWatchLaterPayload.collect(json, parsed, new ArrayList<>(), 0);
-        if (parsed.conflict) throw new IllegalStateException("현재 Watch Later 식별자가 모호해 복구를 중단합니다.");
+        // YouTube's `next` payload can pair one setVideoId with two videos. Never guess from it: read the
+        // complete list again through the same strict enumeration that built the snapshot.
+        if (parsed.conflict) {
+            String setVideoId = EternalWatchLaterSafeCleaner.findSetVideoIdInFullList(videoId);
+            return setVideoId == null ? null : new Entry(videoId, setVideoId);
+        }
         Entry found = null;
         for (Map.Entry<String, String> pair : parsed.entrySet()) {
             if (!videoId.equals(pair.getValue())) continue;
