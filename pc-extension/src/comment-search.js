@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  // Watch-page comment search. Adds one "댓글" button to the existing Eternal masthead group and a
+  // Watch-page comment search. Adds one "댓글 찾기" button to the existing Eternal masthead group and a
   // small panel. Comments are fetched read-only through comment-search-main.js (InnerTube `next`),
   // paced and capped, cached in memory for the last few videos only, and searched locally.
   const PAGE = 'eternal-youtube-history-page';
@@ -198,7 +198,7 @@
     activeVideoId = videoId;
     const s = stateFor(videoId);
 
-    const input = el('input', { type: 'search', class: 'eyh-cs-input', placeholder: '댓글 검색', 'aria-label': '댓글 검색어' });
+    const input = el('input', { type: 'search', class: 'eyh-cs-input', placeholder: '찾을 글자', 'aria-label': '댓글 검색어' });
     input.value = queryValue;
     input.addEventListener('input', () => { queryValue = input.value; renderPanel(); });
     input.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); e.stopPropagation(); });
@@ -224,9 +224,9 @@
       load(st, { includeReplies: includeRepliesValue });
     } });
 
-    const panel = el('div', { id: PANEL_ID, role: 'dialog', 'aria-label': 'Eternal 댓글 검색' },
+    const panel = el('div', { id: PANEL_ID, role: 'dialog', 'aria-label': 'Eternal 댓글 찾기' },
       el('div', { class: 'eyh-cs-head' },
-        el('strong', { text: '댓글 검색' }),
+        el('strong', { text: '댓글 찾기' }),
         el('button', { type: 'button', class: 'eyh-cs-close', 'aria-label': '닫기', text: '✕', onclick: closePanel })),
       input,
       el('div', { class: 'eyh-cs-row' }, el('label', {}, replies, document.createTextNode(' 답글도 불러오기')), loadButton),
@@ -250,7 +250,7 @@
     }
     if (!button || button.parentElement !== root) {
       button?.remove();
-      button = el('button', { type: 'button', id: BUTTON_ID, class: 'eyh-header-button', text: '댓글', title: '이 영상의 댓글 검색' });
+      button = el('button', { type: 'button', id: BUTTON_ID, class: 'eyh-header-button', text: '댓글 찾기', title: '이 영상의 댓글에서 글자 찾기' });
       root.insertBefore(button, root.querySelector('#eyh-header-status'));
     }
     if (activeVideoId && activeVideoId !== videoId) {

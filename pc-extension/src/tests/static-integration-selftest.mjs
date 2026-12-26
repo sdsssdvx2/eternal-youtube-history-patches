@@ -26,7 +26,7 @@ const maintenance = text('maintenance.js');
 const options = text('options.js');
 const optionsHtml = text('options.html');
 
-assert.equal(manifest.version, '0.11.5');
+assert.equal(manifest.version, '0.11.6');
 assert.equal(manifest.background?.service_worker, 'background-entry.js');
 assert.match(backgroundEntry, /^import '\.\/background\.js';\s*$/m);
 assert.doesNotMatch(backgroundEntry, /pc-update-reconnect/,
@@ -159,5 +159,8 @@ assert.match(recoveryContent, /declared !== entries\.length/);
 assert.match(maintenance, /document\.visibilityState !== 'visible'/);
 assert.match(options, /watchLaterSafeAutoCleanupEnabled/);
 assert.match(optionsHtml, /자동 안전 정리/);
+// 0.11.6: 댓글 찾기 창은 모양이 없으면 화면 밖에 그려져 '눌러도 반응 없음'이 된다(0.11.2 설치본).
+assert.match(text('content.css'), /#eyh-comment-panel \{[^}]*position: fixed/);
+assert.match(text('comment-search.js'), /text: '댓글 찾기'/);
 
 console.log('PASS pc v0.10.18 safe rollback + tab-local surface profiles + no auto reload + Watch Later safety');
