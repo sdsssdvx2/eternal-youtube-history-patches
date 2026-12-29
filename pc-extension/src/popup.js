@@ -42,7 +42,7 @@ async function refresh() {
   const wlPct = Math.max(1, Math.min(100, Number(cfg.watchLaterCleanupMinProgressPct) || 60));
   $('#watchLaterSafety').textContent = `나중에 볼 동영상 ${wlPct}%+ 자동 정리: ${cfg.watchLaterSafeAutoCleanupEnabled ? '켜짐' : '꺼짐'} · ${formatSafeTx(cfg.eyhWatchLaterSafeTransactionV1)}`;
   const blockCount = (Array.isArray(cfg.eyhBlockChannels) ? cfg.eyhBlockChannels.length : 0) + (Array.isArray(cfg.eyhBlockKeywords) ? cfg.eyhBlockKeywords.length : 0);
-  $('#blockRule').textContent = blockCount ? `차단 목록 ${cfg.eyhBlockEnabled !== false ? '사용' : '꺼짐'} · ${blockCount}개 항목` : '차단 목록 비어 있음 (YouTube에서 우클릭 → Eternal: 이 채널 차단)';
+  $('#blockRule').textContent = blockCount ? `차단 목록 ${cfg.eyhBlockEnabled !== false ? '사용' : '꺼짐'} · ${blockCount}개 항목` : '차단 목록 비어 있음 (설정에서 추가)';
 }
 
 async function sync(maxPages, label) {

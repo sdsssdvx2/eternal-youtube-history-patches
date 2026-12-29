@@ -58,6 +58,8 @@ assert.ok(isolated.js.indexOf('blocklist-core.js') < isolated.js.indexOf('conten
 // 0.11.7: 댓글 찾기는 사용자가 쓰는 다른 확장(YCS)과 겹쳐 뺐다. 다시 넣지 말 것.
 assert.ok(![...mainWorld.js, ...isolated.js].some(f => /comment-search/.test(f)));
 assert.doesNotMatch(read('content.css'), /eyh-cs-|eyh-comment-panel/);
+// 0.11.8: 오른쪽 클릭 차단 메뉴는 '유튜브 정리' 확장으로 옮겼다. 다시 넣지 말 것.
+assert.doesNotMatch(read('background.js'), /contextMenus\??\.create/);
 const content = read('content.js');
 assert.match(content, /const boundVideoEls = new WeakSet\(\)/, 'video listeners are bound once per element');
 assert.match(content, /boundVideoEls\.has\(el\)/);
