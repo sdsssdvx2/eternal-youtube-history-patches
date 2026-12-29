@@ -615,26 +615,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   }
 });
 
-// ---- Channel block from the right-click menu (BlockTube-style) ----
-const BLOCK_MENU_ID = 'eyh-block-channel';
-
-function ensureContextMenu() {
-  if (!chrome.contextMenus) return;
-  chrome.contextMenus.removeAll(() => {
-    void chrome.runtime.lastError;
-    chrome.contextMenus.create({
-      id: BLOCK_MENU_ID,
-      title: 'Eternal: 이 채널 차단',
-      contexts: ['link', 'image', 'page'],
-      documentUrlPatterns: ['https://www.youtube.com/*']
-    }, () => void chrome.runtime.lastError);
-  });
-}
-
-chrome.runtime.onInstalled.addListener(ensureContextMenu);
-chrome.runtime.onStartup?.addListener(ensureContextMenu);
-chrome.contextMenus?.onClicked.addListener((info, tab) => {
-  if (info.menuItemId !== BLOCK_MENU_ID || tab?.id == null) return;
-  chrome.tabs.sendMessage(tab.id, { type: 'EYH_BLOCK_CONTEXT_TARGET', linkUrl: info.linkUrl || '' }, { frameId: info.frameId ?? 0 })
-    .catch(() => {});
-});
+// 0.11.8: 오른쪽 클릭 '이 채널 차단' 메뉴는 뺐다. 영상 옆 추천에서는 저장되지 않고 댓글도 못 막아서
+// 사용자의 '유튜브 정리' 확장(이 채널 숨기기)으로 옮김. 설정 화면의 차단 목록은 그대로 동작한다.
+const dropOldMenu = () => chrome.contextMenus?.removeAll(() => void chrome.runtime.lastError);
+chrome.runtime.onInstalled.addListener(dropOldMenu);
