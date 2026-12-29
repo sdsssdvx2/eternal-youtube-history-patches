@@ -333,7 +333,7 @@
     // 12-23: 댓글 검색 확장(YCS)처럼 ytd-comments 밖에 그려진 댓글도 있다. 카드 안이 아니고 글자가 '1:06:19' 같은
     // 시각뿐인 링크는 재생 시각이지 영상 카드가 아니다 — 카드로 보면 부모(댓글 한 줄)가 통째로 흐려지고 회색이 된다.
     if (/^\s*(?:\d{1,3}:)?\d{1,3}:\d{2}\s*$/.test(a.textContent || '') && !a.querySelector('img, yt-image, ytd-thumbnail') && !a.closest(CARD_SELECTOR)) return true;
-    return href.includes('lc=') || Boolean(a.closest('ytd-comments, #movie_player, ytd-masthead, #eyh-comment-panel, #eyh-inline-settings-panel, ytd-engagement-panel-section-list-renderer'));
+    return href.includes('lc=') || Boolean(a.closest('ytd-comments, #movie_player, ytd-masthead, #eyh-inline-settings-panel, ytd-engagement-panel-section-list-renderer'));
   }
 
   const renderKeyByContainer = new WeakMap();

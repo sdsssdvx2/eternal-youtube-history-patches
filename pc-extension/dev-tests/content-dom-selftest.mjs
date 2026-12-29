@@ -1,4 +1,4 @@
-// Optional DOM behaviour test for the resident card renderer, block list and comment search.
+// Optional DOM behaviour test for the resident card renderer, and block list.
 // Needs jsdom, which is NOT a repository dependency (CI keeps running the zero-dependency
 // self-tests in src/tests). Run locally:
 //   npm install --prefix /tmp/jsd jsdom@25
@@ -177,61 +177,5 @@ function card(doc, { id, title, channel, handle }) {
   // (window left open: closing jsdom with pending renderer timers only produces teardown noise)
 }
 
-// ---------------- Comment search (UI + MAIN bridge with mocked InnerTube) ----------------
-{
-  const dom = new JSDOM(`<!doctype html><html><body><ytd-masthead><div id="end"><div id="eyh-header-controls"><span id="eyh-header-status"></span></div></div></ytd-masthead></body></html>`,
-    { url: 'https://www.youtube.com/watch?v=AAAAAAAAAAA', pretendToBeVisual: true, runScripts: 'outside-only' });
-  const { window } = dom;
-  window.chrome = makeChrome({}, {}, []);
-  window.crypto.randomUUID ??= () => Math.random().toString(36).slice(2);
-  window.CSS ??= { escape: s => s };
-  // jsdom's postMessage does not set event.source; YouTube/Chrome do (same window).
-  window.postMessage = data => setTimeout(() => {
-    const ev = new window.MessageEvent('message', { data });
-    Object.defineProperty(ev, 'source', { value: window });
-    window.dispatchEvent(ev);
-  }, 0);
-  const calls = [];
-  const page = (items, next) => ({
-    onResponseReceivedEndpoints: [{ appendContinuationItemsAction: { continuationItems: [
-      ...items.map(([id, text]) => ({ commentRenderer: { commentId: id, authorText: { simpleText: 'a' }, contentText: { runs: [{ text }] } } })),
-      ...(next ? [{ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: next } } } }] : [])
-    ] } }]
-  });
-  window.fetch = async (url, init) => {
-    const body = JSON.parse(init.body);
-    calls.push(body);
-    let json;
-    if (body.videoId) json = { contents: { twoColumnWatchNextResults: { results: { results: { contents: [
-      { itemSectionRenderer: { sectionIdentifier: 'comment-item-section', contents: [{ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: 'T1' } } } }] } }] } } } } };
-    else if (body.continuation === 'T1') json = page([['c1', '첫 댓글'], ['c2', '노래 좋다']], 'T2');
-    else json = page([['c3', '이 노래 최고'], ['c2', '노래 좋다']], null);
-    return { ok: true, status: 200, json: async () => json };
-  };
-  for (const f of ['comment-search-core.js', 'comment-search-main.js', 'comment-search.js']) window.eval(read(f));
-  await sleep(50);
-  const button = window.document.getElementById('eyh-comment-search');
-  assert.ok(button, '댓글 button is added on watch pages');
-  button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-  await sleep(1200);
-  const panel = window.document.getElementById('eyh-comment-panel');
-  assert.ok(panel, 'panel opens');
-  const input = panel.querySelector('.eyh-cs-input');
-  input.value = '노래';
-  input.dispatchEvent(new window.Event('input'));
-  await sleep(150);
-  const items = panel.querySelectorAll('.eyh-cs-item');
-  assert.equal(items.length, 2, 'duplicate comment ids across pages are merged');
-  assert.equal(panel.querySelectorAll('mark').length, 2, 'matches are highlighted with <mark>');
-  assert.match(panel.querySelector('.eyh-cs-status').textContent, /2|3/);
-  assert.match(panel.querySelector('.eyh-cs-status').textContent, /전부 불러옴/);
-  assert.equal(calls.length, 3, 'one watch request + two continuation pages');
-  window.history.pushState({}, '', '/');
-  window.dispatchEvent(new window.Event('yt-navigate-finish'));
-  await sleep(50);
-  assert.equal(window.document.getElementById('eyh-comment-search'), null, 'button removed off watch pages');
-  window.close();
-}
-
-console.log('PASS content DOM behaviour: dim/hide repaint, class-rewrite repair, block list, single video binding, ad guard, context-menu block, comment search');
+console.log('PASS content DOM behaviour: dim/hide repaint, class-rewrite repair, block list, single video binding, ad guard, context-menu block');
 process.exit(0);

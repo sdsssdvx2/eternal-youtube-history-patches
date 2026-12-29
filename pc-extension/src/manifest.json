@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Eternal YouTube History",
-  "version": "0.11.6",
-  "description": "Ultra-light YouTube client for a Cloudflare D1 central watch ledger: watched-card dim/hide controls, safe Watch Later cleanup, channel/keyword blocking and comment search.",
+  "version": "0.11.7",
+  "description": "Ultra-light YouTube client for a Cloudflare D1 central watch ledger: watched-card dim/hide controls, safe Watch Later cleanup and channel/keyword blocking.",
   "permissions": [
     "storage",
     "tabs",
@@ -32,9 +32,7 @@
         "watch-later-safe-core.js",
         "watch-later-safe-main.js",
         "watch-later-recovery-main.js",
-        "page-bridge.js",
-        "comment-search-core.js",
-        "comment-search-main.js"
+        "page-bridge.js"
       ],
       "run_at": "document_start",
       "world": "MAIN"
@@ -52,8 +50,6 @@
         "watch-later-safe.js",
         "watch-later-safe-auto.js",
         "pc-inline-controls.js",
-        "comment-search-core.js",
-        "comment-search.js",
         "pc-spa-lifecycle.js",
         "watch-later-recovery-content.js",
         "maintenance.js"
