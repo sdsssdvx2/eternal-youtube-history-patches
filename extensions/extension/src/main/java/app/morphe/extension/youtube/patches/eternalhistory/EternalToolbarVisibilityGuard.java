@@ -98,7 +98,10 @@ public final class EternalToolbarVisibilityGuard {
                 preDrawListener = () -> {
                     try {
                         ViewGroup currentRoot = boundRootRef.get();
-                        if (currentRoot != null) sync(currentRoot);
+                        if (currentRoot != null) {
+                            EternalStatusBarShade.sync(currentRoot);
+                            sync(currentRoot);
+                        }
                     } catch (Throwable t) {
                         Logger.printDebug(() -> "Eternal toolbar visibility sync ignored: " + safeMessage(t));
                     }
