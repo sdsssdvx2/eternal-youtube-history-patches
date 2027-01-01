@@ -35,7 +35,7 @@ private const val LITHO_FILTER_CLASS =
 private const val CONTEXT_INTERFACE =
     "Lapp/morphe/extension/shared/patches/components/ContextInterface;"
 
-private val YOUTUBE = Compatibility(
+internal val YOUTUBE = Compatibility(
     packageName = "com.google.android.youtube",
     name = "YouTube",
     apkFileType = ApkFileType.APK_REQUIRED,
