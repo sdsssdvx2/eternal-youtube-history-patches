@@ -1,3 +1,9 @@
+## [1.12.1](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.12.0...v1.12.1) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* hide YouTube's status bar shade while the status bar is hidden ([e2aede4](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/e2aede48238952c83f9a51b16bd7f2e47e08f643))
+
 ## [1.12.0](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.5...v1.12.0) (2027-01-01)
 
 ### ✨ New Features

@@ -1,7 +1,7 @@
 {
-  "created_at": "2027-01-01T05:28:09",
-  "description": "## [1.12.0](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.5...v1.12.0) (2027-01-01)\n\n### ✨ New Features\n\n* **microg:** 모페의 'MicroG 업데이트' 권유 창을 없애는 패치 ([2a11007](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/2a110077f4d7b0398198ee13b9e9875ca4a95a4e))",
-  "download_url": "https://github.com/sdsssdvx2/eternal-youtube-history-patches/releases/download/v1.12.0/patches-1.12.0.mpp",
+  "created_at": "2027-01-01T17:45:05",
+  "description": "## [1.12.1](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.12.0...v1.12.1) (2027-01-01)\n\n### 🐛 Bug Fixes\n\n* hide YouTube's status bar shade while the status bar is hidden ([e2aede4](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/e2aede48238952c83f9a51b16bd7f2e47e08f643))",
+  "download_url": "https://github.com/sdsssdvx2/eternal-youtube-history-patches/releases/download/v1.12.1/patches-1.12.1.mpp",
   "signature_download_url": "",
-  "version": "1.12.0"
+  "version": "1.12.1"
 }
