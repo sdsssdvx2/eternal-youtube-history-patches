@@ -6,7 +6,7 @@ It targets the current Morphe third-party add-on API instead of maintaining a fu
 ## Available patch
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.11.5](https://github.com/sdsssdvx2/eternal-youtube-history-patches/releases/tag/v1.11.5)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;2 patches total
+> **[v1.12.0](https://github.com/sdsssdvx2/eternal-youtube-history-patches/releases/tag/v1.12.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;3 patches total
 <details open>
 <summary>📦 YouTube&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
 <br>
@@ -20,6 +20,16 @@ It targets the current Morphe third-party add-on API instead of maintaining a fu
 |----------|----------------|-----------|
 | [Eternal YouTube History](#eternal-youtube-history) | Writes Android YouTube watch/progress directly to your private Eternal D1 ledger and can style watched thumbnails or hide watched feed cards from the local cache. |  |
 | [Hide known speech captions early](#hide-known-speech-captions-early) | Applies Morphe's known caption languages to Shorts reached by swiping, before the playing audio is confirmed. |  |
+
+</details>
+
+<details open>
+<summary>🌐 Universal&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
+<br>
+
+| 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
+|----------|----------------|-----------|
+| [Quiet MicroG update prompt](#quiet-microg-update-prompt) | Removes the dialog that asks to update MicroG. The Eternal updater does it without asking. |  |
 
 </details>
 

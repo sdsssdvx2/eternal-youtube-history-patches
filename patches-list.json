@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.11.5",
+  "version": "1.12.0",
   "patches": [
     {
       "name": "Eternal YouTube History",
@@ -100,6 +100,14 @@
           ]
         }
       ],
+      "options": []
+    },
+    {
+      "name": "Quiet MicroG update prompt",
+      "description": "Removes the dialog that asks to update MicroG. The Eternal updater does it without asking.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": null,
       "options": []
     }
   ]

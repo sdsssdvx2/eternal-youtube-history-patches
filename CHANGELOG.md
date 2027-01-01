@@ -1,3 +1,9 @@
+## [1.12.0](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.5...v1.12.0) (2027-01-01)
+
+### ✨ New Features
+
+* **microg:** 모페의 'MicroG 업데이트' 권유 창을 없애는 패치 ([2a11007](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/2a110077f4d7b0398198ee13b9e9875ca4a95a4e))
+
 ## [1.11.5](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.4...v1.11.5) (2027-01-01)
 
 ### 🐛 Bug Fixes
