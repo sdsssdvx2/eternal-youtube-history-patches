@@ -6,9 +6,9 @@ It targets the current Morphe third-party add-on API instead of maintaining a fu
 ## Available patch
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.11.4](https://github.com/sdsssdvx2/eternal-youtube-history-patches/releases/tag/v1.11.4)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
+> **[v1.11.5](https://github.com/sdsssdvx2/eternal-youtube-history-patches/releases/tag/v1.11.5)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;2 patches total
 <details open>
-<summary>📦 YouTube&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
+<summary>📦 YouTube&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
 <br>
 
 **🎯 Supported versions:**
@@ -19,6 +19,7 @@ It targets the current Morphe third-party add-on API instead of maintaining a fu
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
 | [Eternal YouTube History](#eternal-youtube-history) | Writes Android YouTube watch/progress directly to your private Eternal D1 ledger and can style watched thumbnails or hide watched feed cards from the local cache. |  |
+| [Hide known speech captions early](#hide-known-speech-captions-early) | Applies Morphe's known caption languages to Shorts reached by swiping, before the playing audio is confirmed. |  |
 
 </details>
 

@@ -1,3 +1,9 @@
+## [1.11.5](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.4...v1.11.5) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* **captions:** 넘긴 한국어 쇼츠에 자동 자막이 겹치지 않게 ([aaac808](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/aaac8082bb87ee2cab1388f5747f228eb6009555))
+
 ## [1.11.4](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.11.3...v1.11.4) (2026-12-24)
 
 ### 🐛 Bug Fixes
