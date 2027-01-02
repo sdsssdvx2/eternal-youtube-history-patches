@@ -7,6 +7,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
@@ -23,6 +24,7 @@ import app.morphe.util.getNode
 import app.morphe.util.inputStreamFromBundledResource
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -40,6 +42,8 @@ private const val ETERNAL_TOOLBAR_CLASS =
     "Lapp/morphe/extension/youtube/patches/eternalhistory/EternalToolbarVisibilityGuard;"
 private const val ETERNAL_SURFACE_TRACKER_CLASS =
     "Lapp/morphe/extension/youtube/patches/eternalhistory/EternalSurfaceTracker;"
+private const val ETERNAL_TOP_INSET_CLASS =
+    "Lapp/morphe/extension/youtube/patches/eternalhistory/EternalTopInset;"
 private val UPDATE_VISIBLE_PACKAGES = arrayOf(
     "app.morphe.android.apps.youtube.music",
     "com.google.android.apps.youtube.music",
@@ -100,6 +104,33 @@ private object EternalBrowseIdFingerprint : Fingerprint(
     )
 )
 
+/** YouTube's only reader of the camera cutout: static (View) -> its own cutout holder. */
+private object EternalCutoutReaderFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "L",
+    parameters = listOf("Landroid/view/View;"),
+    filters = listOf(
+        methodCall(opcode = Opcode.INVOKE_VIRTUAL, name = "getRootWindowInsets"),
+        methodCall(
+            returnType = "Landroid/view/DisplayCutout;",
+            location = MatchAfterWithin(6)
+        )
+    )
+)
+
+/** Cosmetic only: when a future YouTube build has no such method the patch still applies without it. */
+context(context: BytecodePatchContext)
+private fun installEternalTopInsetHook() {
+    val match = EternalCutoutReaderFingerprint.matchOrNull() ?: return
+    val index = match.instructionMatches.first().index
+    val viewRegister = match.method.getInstruction<FiveRegisterInstruction>(index).registerC
+    match.method.replaceInstruction(
+        index,
+        "invoke-static { v$viewRegister }, " +
+            "$ETERNAL_TOP_INSET_CLASS->rootInsets(Landroid/view/View;)Landroid/view/WindowInsets;"
+    )
+}
+
 context(context: BytecodePatchContext)
 private fun installEternalToolbarHook() {
     EternalToolbarButtonFingerprint.apply {
@@ -154,6 +185,7 @@ internal fun registerAddOn(registrationMethodDescriptor: String) {
     // matter: no NavigationBar listener and no browse-id bytecode injection. The guard tracks only
     // live toolbar geometry plus Morphe's cached ShortsPlayerState and does not query host navigation.
     installEternalToolbarHook()
+    installEternalTopInsetHook()
     // Intentionally NOT: installEternalBrowseIdHook()
 }
 
