@@ -1,28 +1,45 @@
 package app.morphe.extension.youtube.patches.eternalhistory;
 
+import android.app.Activity;
+import android.graphics.Insets;
 import android.os.Build;
 import android.view.DisplayCutout;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 
 /**
- * YouTube keeps the camera cutout height free at the top of the watch page even after the system has
- * hidden the status bar for the app (immersive mode, 2027-01-02). Its one cutout reader asks here for
- * the root insets; the top cutout is left out while the bar is hidden. Untouched: a visible status
- * bar, landscape (the cutout is on the side) and YouTube's own fullscreen.
+ * YouTube keeps the status bar/camera cutout height free at the top of the watch page even after the
+ * system has hidden the status bar for the app (immersive mode, 2027-01-02). Report that height as
+ * zero to YouTube's views while the bar is hidden. Untouched: a visible status bar, landscape (the
+ * cutout is on the side) and YouTube's own fullscreen.
  */
-@SuppressWarnings("unused")
-public final class EternalTopInset {
-    /** Bytecode injection point, replaces {@link View#getRootWindowInsets()} in YouTube's cutout reader. */
+final class EternalTopInset {
+    static void install(Activity activity) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        View decor = activity.getWindow().getDecorView();
+        decor.setOnApplyWindowInsetsListener((view, insets) ->
+                view.onApplyWindowInsets(ownFullscreen(activity, view) ? insets : withoutHiddenBar(insets)));
+        decor.requestApplyInsets();
+    }
+
     @SuppressWarnings("deprecation")
-    public static WindowInsets rootInsets(View view) {
-        WindowInsets insets = view.getRootWindowInsets();
-        if (insets == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return insets;
+    private static boolean ownFullscreen(Activity activity, View decor) {
+        return (decor.getWindowSystemUiVisibility() & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0
+                || (activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_FULLSCREEN) != 0;
+    }
+
+    private static WindowInsets withoutHiddenBar(WindowInsets insets) {
         DisplayCutout cutout = insets.getDisplayCutout();
-        if (cutout == null || cutout.getSafeInsetTop() == 0
-                || insets.isVisible(WindowInsets.Type.statusBars())
-                || (view.getWindowSystemUiVisibility() & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0) return insets;
-        return new WindowInsets.Builder(insets).setDisplayCutout(null).build();
+        int bar = WindowInsets.Type.statusBars();
+        if (cutout == null || cutout.getSafeInsetTop() == 0 || insets.isVisible(bar)) return insets;
+        return new WindowInsets.Builder(insets)
+                .setInsets(bar, Insets.NONE)
+                .setInsetsIgnoringVisibility(bar, Insets.NONE)
+                .setInsets(WindowInsets.Type.displayCutout(), Insets.NONE)
+                .setInsetsIgnoringVisibility(WindowInsets.Type.displayCutout(), Insets.NONE)
+                .setDisplayCutout(null)
+                .build();
     }
 
     private EternalTopInset() { }
