@@ -1,3 +1,9 @@
+## [1.12.2](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.12.1...v1.12.2) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* use the full height on the watch page while the status bar is hidden ([#88](https://github.com/sdsssdvx2/eternal-youtube-history-patches/issues/88)) ([efc9747](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/efc9747a69e78b3106abbb2f157d68a49219baf8))
+
 ## [1.12.1](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.12.0...v1.12.1) (2027-01-01)
 
 ### 🐛 Bug Fixes
