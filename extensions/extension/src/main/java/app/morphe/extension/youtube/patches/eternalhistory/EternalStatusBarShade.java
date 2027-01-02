@@ -10,7 +10,9 @@ import java.lang.ref.WeakReference;
 /**
  * YouTube paints a translucent shade behind the status bar and sizes it from the camera cutout, so
  * the shade stays on top of the feed after the status bar itself has been hidden (2027-01-02).
- * Keep the shade only while the status bar is really on screen.
+ * Keep the shade only while the status bar is really on screen. Its parent holds nothing but the
+ * status bar backgrounds of the feed (global_status_bar_view) and the watch page
+ * (watch_status_bar_view, which would cover the top of the video), so the parent is hidden.
  *
  * transitionAlpha is used because YouTube animates the view's own alpha/visibility itself.
  */
@@ -28,6 +30,8 @@ final class EternalStatusBarShade {
             int id = root.getResources().getIdentifier(
                     "global_status_bar_view", "id", root.getContext().getPackageName());
             shade = id == 0 ? null : root.findViewById(id);
+            if (shade != null && shade.getParent() instanceof ViewGroup bars
+                    && bars != root && bars.getChildCount() <= 2) shade = bars;
             shadeRef = new WeakReference<>(shade);
         }
         if (shade == null) return;
