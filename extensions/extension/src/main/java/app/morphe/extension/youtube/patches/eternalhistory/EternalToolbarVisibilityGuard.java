@@ -93,6 +93,7 @@ public final class EternalToolbarVisibilityGuard {
                 }
                 detachPrevious();
                 boundRootRef = new WeakReference<>(root);
+                EternalTopInset.install(activity);
                 // Do not capture root strongly from this static listener: it would defeat
                 // boundRootRef's WeakReference and keep a replaced Activity/root hierarchy alive.
                 preDrawListener = () -> {
