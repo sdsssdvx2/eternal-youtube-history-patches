@@ -1,3 +1,9 @@
+## [1.12.3](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.12.2...v1.12.3) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* sync YouTube compatibility with stable Morphe release ([a31a58c](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/a31a58c10629a96d39ac2e21d6d7c2326094f47c))
+
 ## [1.12.2](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.12.1...v1.12.2) (2027-01-02)
 
 ### 🐛 Bug Fixes

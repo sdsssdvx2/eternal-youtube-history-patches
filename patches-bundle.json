@@ -1,7 +1,7 @@
 {
-  "created_at": "2027-01-02T07:11:04",
-  "description": "## [1.12.2](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.12.1...v1.12.2) (2027-01-02)\n\n### 🐛 Bug Fixes\n\n* use the full height on the watch page while the status bar is hidden ([#88](https://github.com/sdsssdvx2/eternal-youtube-history-patches/issues/88)) ([efc9747](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/efc9747a69e78b3106abbb2f157d68a49219baf8))",
-  "download_url": "https://github.com/sdsssdvx2/eternal-youtube-history-patches/releases/download/v1.12.2/patches-1.12.2.mpp",
+  "created_at": "2027-01-02T13:36:32",
+  "description": "## [1.12.3](https://github.com/sdsssdvx2/eternal-youtube-history-patches/compare/v1.12.2...v1.12.3) (2027-01-02)\n\n### 🐛 Bug Fixes\n\n* sync YouTube compatibility with stable Morphe release ([a31a58c](https://github.com/sdsssdvx2/eternal-youtube-history-patches/commit/a31a58c10629a96d39ac2e21d6d7c2326094f47c))",
+  "download_url": "https://github.com/sdsssdvx2/eternal-youtube-history-patches/releases/download/v1.12.3/patches-1.12.3.mpp",
   "signature_download_url": "",
-  "version": "1.12.2"
+  "version": "1.12.3"
 }
